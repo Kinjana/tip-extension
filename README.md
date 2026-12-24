@@ -105,3 +105,23 @@ Anyone:
 - `limit <n>` — set cumulative cap; `-1` means unlimited.
 - `rate <n>` — set tokens-per-minute cap; `-1` means unlimited.
 - `update limits` — open the legacy in-page settings prompt.
+
+## 1.2.9 PM preview branch
+
+This branch ports the previously distributed 1.2.9 compiled preview back into
+the WXT/React sources. The original command descriptions above document the
+upstream version; they do not all apply to this preview. The active listener
+handles incoming broadcaster PMs only: standalone positive integers, `tip random`
+and the first enabled matching regex rule. Public chat, guess game, repeat,
+ladder, and buying commands are **not active** in this preview. The legacy
+functions remain in the source for review but are not started.
+
+Settings are stored in Chrome extension storage and validated before use.
+Confirmation resets to on at each reload; limits default to zero and the
+migration treats legacy unlimited values conservatively. The cumulative and
+rolling-minute spending counters are still per page/session; they are not
+global or a durable spending ledger. Do not treat them as hard account-wide
+limits. The page/extension message bridge is not an authentication boundary.
+
+Run `npm test` for offline storage tests and `npm run build` to compile.
+PM tipping has been used on the live site. No token purchases were made.

@@ -5,10 +5,10 @@ export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   srcDir: 'src',
   manifest: {
-    name: 'Chaturbate Tip Bot',
-    version: '1.2.0',
+    name: 'TipBot PM Preview',
+    version: '1.2.9',
     description: 'Chat-driven tipping bot for Chaturbate broadcasters with modern React controls.',
-    permissions: ['activeTab'],
+    permissions: ['activeTab', 'storage'],
     action: {
       default_title: 'Toggle Tip Bot',
     },

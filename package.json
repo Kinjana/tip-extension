@@ -1,6 +1,6 @@
 {
   "name": "tip-extension",
-  "version": "1.2.0",
+  "version": "1.2.9",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,8 @@
     "build": "wxt build",
     "build:firefox": "wxt build -b firefox",
     "zip": "wxt zip",
-    "zip:firefox": "wxt zip -b firefox"
+    "zip:firefox": "wxt zip -b firefox",
+    "test": "node --test"
   },
   "dependencies": {
     "@tailwindcss/vite": "latest",
