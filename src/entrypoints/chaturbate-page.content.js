@@ -929,9 +929,9 @@ export default defineContentScript({
             }
         }
         
-        async function simulateTyping(text, delay = 100) {
+        async function simulateTyping(text, delay = 100, input = null) {
             return new Promise((resolve, reject) => {
-                const chatInput = document.querySelector('.theatermodeInputFieldPm');
+                const chatInput = input || document.querySelector('.theatermodeInputFieldPm');
         
                 if (!chatInput) {
                     console.error('Chat input not found!');
@@ -1378,11 +1378,38 @@ export default defineContentScript({
   const value=body.innerText.trim().replace(/\u00a0/g," ");
   const randomTip=/^tip[ \t]+random$/i.test(value);
   const regexTip=!randomTip&&!/^[1-9]\d*$/.test(value);
+  // Guess game: while it is on, a number PM is a guess, not a number tip (as in 1.2.0).
+  // Unlike 1.2.0, guess-game tips stay within the limits and need confirmation.
+  const guessMode=!randomTip&&!regexTip&&botStatus.guessGame?.enabled===true;
+  let guessLabel=null, guessAmount=null;
+  if(guessMode){
+   const game=botStatus.guessGame, guess=Number(value), target=parseInt(game.target,10);
+   if(!Number.isSafeInteger(target)||target<1){status('Guess game on · set a target · nothing sent');return}
+   game.guesses=(parseInt(game.guesses,10)||0)+1;dispatchState();
+   const n=game.guesses;
+   if(guess===target){resetGuessGame();dispatchState();guessAmount=guess*2;guessLabel='Guess game: exact guess (double)'}
+   else if(n<3){
+    const hint=nextGuessHint(guess<target?'up':'lower');
+    const scope=list.closest('.PmMessagingTabContents');
+    let input=scope?.querySelector('.theatermodeInputFieldPm');
+    if(!input){const all=document.querySelectorAll('.theatermodeInputFieldPm');if(all.length===1)input=all[0]}
+    if(!input||active()!==list||!row.isConnected){status('Guess '+n+'/3 · PM box not found · no hint sent');return}
+    busy=true;
+    simulateTyping(hint,1,input).then(()=>status('Guess '+n+'/3 · replied "'+hint+'"')).catch(()=>status('Guess '+n+'/3 · could not send hint')).finally(()=>busy=false);
+    return;
+   }
+   else{
+    resetGuessGame();dispatchState();
+    if(guess>target){status('Guess 3/3 above target · nothing sent · new game');return}
+    guessAmount=guess;guessLabel='Guess game: 3rd guess';
+   }
+  }
   function firstRule(){if(!botStatus.regexTip?.enabled)return null;for(const rule of botStatus.regexTip.rules||[]){if(!rule.enabled||!rule.pattern||!Number.isSafeInteger(rule.perMatch)||rule.perMatch<1)continue;try{let count=0;for(const match of value.matchAll(new RegExp(rule.pattern,rule.ignoreCase?'gi':'g')))if(match[0].length)count++;if(count)return {rule,count}}catch{}}return null}
   const matched=regexTip?firstRule():null;
-  const enabled=()=>regexTip?!!matched&&JSON.stringify(firstRule())===JSON.stringify(matched):randomTip?botStatus.random?.enabled===true:botStatus.numberTipEnabled;
+  const enabled=()=>guessMode?botStatus.guessGame?.enabled===true:regexTip?!!matched&&JSON.stringify(firstRule())===JSON.stringify(matched):randomTip?botStatus.random?.enabled===true:botStatus.numberTipEnabled;
   if(!enabled()){status(regexTip?'PM seen · no enabled regex match':randomTip?'Random tips off':'Number tips off');return}
   let amount=Number(value), label=randomTip?'Random tip':'Number tip';
+  if(guessMode){amount=guessAmount;label=guessLabel}
   if(regexTip){amount=matched.count*matched.rule.perMatch;label='Regex tip ('+matched.count+' × '+matched.rule.perMatch+')'}
   if(randomTip){
    const {min,max}=botStatus.random;
@@ -1411,7 +1438,7 @@ export default defineContentScript({
   list.querySelectorAll('.message-row').forEach(row=>seen.add(row));
   status('Loading PM');
   const current=list;
-  setTimeout(()=>{if(current===list)status('Listening · PM numbers, tip random, regex')},1850);
+  setTimeout(()=>{if(current===list)status('Listening · PM numbers, tip random, regex, guess game')},1850);
   observer=new MutationObserver(records=>{
    const rows=list.querySelectorAll('.message-row'),last=rows[rows.length-1];
    if(last&&records.some(rec=>[...rec.addedNodes].some(node=>node===last||node.contains(last)||last.contains(node))))candidate(last)
