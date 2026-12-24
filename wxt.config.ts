@@ -7,7 +7,7 @@ export default defineConfig({
   manifest: {
     name: 'TipBot PM Preview',
     version: '1.2.9',
-    description: 'Chat-driven tipping bot for Chaturbate broadcasters with modern React controls.',
+    description: 'Tips a broadcaster from your account when they send you a private message, within limits you set.',
     permissions: ['activeTab', 'storage'],
     action: {
       default_title: 'Toggle Tip Bot',
