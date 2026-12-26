@@ -246,24 +246,29 @@ export default function TipBotPanel() {
           <div className="rounded-2xl border border-cyan-400/20 bg-cyan-400/10 p-3 text-xs text-cyan-100">{statusLine}</div>
 
           {(saveError || status.settingsError) && <p className="text-xs text-rose-300">{saveError || 'Settings unavailable; tipping blocked. Reload the page.'}</p>}
-          <Section title="Tipping">
-            <Toggle label="Confirm before tipping (resets on reload)" checked={draft.confirmTips} onChange={value => update(d => ({...d, confirmTips:value}))} />
-            <Toggle label="Number tips" checked={draft.numberTipEnabled} onChange={(value) => update((d) => ({ ...d, numberTipEnabled: value, guessGame: { ...d.guessGame, enabled: value ? false : d.guessGame.enabled } }))} />
+          <Section title="Spending limits">
+            <p className="text-xs text-slate-300">These token limits apply to every TipBot tip on this page.</p>
             <Field label="Max tip" value={draft.maxTip} onChange={(value) => update((d) => ({ ...d, maxTip: value }))} />
-            <Field label="Limit" value={draft.limit} onChange={(value) => update((d) => ({ ...d, limit: value }))} />
+            <Field label="Limit per page" value={draft.limit} onChange={(value) => update((d) => ({ ...d, limit: value }))} />
             <Field label="Rate / min" value={draft.rateLimit} onChange={(value) => update((d) => ({ ...d, rateLimit: value }))} />
-            <p className="text-xs text-slate-500">Use 0 to block tips; -1 for unlimited. Settings auto-save after edits.</p>
+            <p className="text-xs text-slate-300">0 blocks tips. −1 means unlimited. Reloading resets the counters.</p>
+            <Toggle label="Confirm before tipping (resets on reload)" checked={draft.confirmTips} onChange={value => update(d => ({...d, confirmTips:value}))} />
           </Section>
 
-          <Section title="Games">
+          <Section title="Number messages">
+            <Toggle label="Number tips" checked={draft.numberTipEnabled} onChange={(value) => update((d) => ({ ...d, numberTipEnabled: value, guessGame: { ...d.guessGame, enabled: value ? false : d.guessGame.enabled } }))} />
+            <p className="text-xs text-slate-300">A PM containing just “10” requests a 10-token tip.</p>
+            <Toggle label="Guess game" checked={draft.guessGame.enabled} onChange={(value) => update((d) => ({ ...d, numberTipEnabled: value ? false : d.numberTipEnabled, guessGame: { ...d.guessGame, enabled: value } }))} />
+            <Field label="Target" value={draft.guessGame.target} onChange={(value) => update((d) => ({ ...d, guessGame: { ...d.guessGame, target: value } }))} />
+            <p className="text-xs text-slate-300">Choose one mode at a time. In Guess game, numbers are guesses. An exact guess requests double and clears the target.</p>
+          </Section>
+
+          <Section title="Random tips">
             <Toggle label="Random" checked={draft.random.enabled} onChange={(value) => update((d) => ({ ...d, random: { ...d.random, enabled: value } }))} />
             <div className="grid grid-cols-2 gap-2">
               <Field label="Min" value={draft.random.min} width="w-16" onChange={(value) => update((d) => ({ ...d, random: { ...d.random, min: value } }))} />
               <Field label="Max" value={draft.random.max} width="w-16" onChange={(value) => update((d) => ({ ...d, random: { ...d.random, max: value } }))} />
             </div>
-            <Toggle label="Guess game" checked={draft.guessGame.enabled} onChange={(value) => update((d) => ({ ...d, numberTipEnabled: value ? false : d.numberTipEnabled, guessGame: { ...d.guessGame, enabled: value } }))} />
-            <Field label="Target" value={draft.guessGame.target} onChange={(value) => update((d) => ({ ...d, guessGame: { ...d.guessGame, target: value } }))} />
-            <p className="text-xs text-slate-500">Number PMs become guesses, so turning this on turns Number tips off. Hints reply in the PM; exact guesses tip double, then the number clears: set a new one to play again. Limits apply.</p>
           </Section>
 
           <Section title="Regular expressions">

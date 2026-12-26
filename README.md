@@ -121,7 +121,7 @@ The floating panel lets you change settings without chat commands:
   token purchases are left out). **Refresh** fetches only transactions since
   the last check. **Rebuild** discards the saved history and downloads it all
   again; use it if the figures look wrong. Neither button tips or spends. These
-  figures are separate from **Limit**, which counts only TipBot's tips on the
+  figures are separate from **Limit per page**, which counts only TipBot's tips on the
   current page.
 
 Settings persist in page `localStorage` and are owned by the main-world bot
