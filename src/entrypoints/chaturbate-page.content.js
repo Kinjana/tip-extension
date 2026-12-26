@@ -124,6 +124,21 @@ export default defineContentScript({
             game.hintIndex = index + 1;
             return variants[index % variants.length];
         }
+
+        // PM guess game: a fuller hint naming the guess, the direction and the guesses left.
+        const guessHintPhrases = {
+            up: [g => `⬆️ ${g} is too low, go higher`, g => `⬆️ Higher than ${g}`, g => `⬆️ Not enough, aim above ${g}`, g => `⬆️ Bigger than ${g}`, g => `⬆️ Too small, try more than ${g}`],
+            lower: [g => `⬇️ ${g} is too high, go lower`, g => `⬇️ Lower than ${g}`, g => `⬇️ Too much, aim below ${g}`, g => `⬇️ Smaller than ${g}`, g => `⬇️ Too big, try less than ${g}`]
+        };
+
+        function guessHint(direction, guess, guessNumber) {
+            const game = botStatus.guessGame;
+            const phrases = guessHintPhrases[direction];
+            const index = parseInt(game.hintIndex, 10) || 0;
+            game.hintIndex = index + 1;
+            const left = 3 - guessNumber;
+            return `${phrases[index % phrases.length](guess)} · ${left === 1 ? 'Last guess!' : left + ' guesses left'}`;
+        }
         
         function handleGuessGameNumber(broadcasterUsername, guess) {
             const game = botStatus.guessGame;
@@ -1389,7 +1404,7 @@ export default defineContentScript({
    const n=game.guesses;
    if(guess===target){resetGuessGame();dispatchState();guessAmount=guess*2;guessLabel='Guess game: exact guess (double)'}
    else if(n<3){
-    const hint=nextGuessHint(guess<target?'up':'lower');
+    const hint=guessHint(guess<target?'up':'lower',guess,n);
     const scope=list.closest('.PmMessagingTabContents');
     let input=scope?.querySelector('.theatermodeInputFieldPm');
     if(!input){const all=document.querySelectorAll('.theatermodeInputFieldPm');if(all.length===1)input=all[0]}

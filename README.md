@@ -150,11 +150,15 @@ buying commands are **not active** in this preview. The legacy functions remain
 in the source for review but are not started.
 
 The guess game works over PM. While it is on, a number PM is a guess rather
-than a number tip, even when Number tips is off. Guesses 1 and 2 get a hint
-reply in the PM. An exact guess tips double. A third guess at or below the
-target tips the guessed amount. Either way a new game starts. Unlike the
-upstream version, guess-game tips stay within Max tip, Limit and Rate per
-minute, count towards the Tipped total, and ask for confirmation when it is on.
+than a number tip. Turning the guess game on turns Number tips off, and turning
+Number tips on turns the guess game off; turning the game off leaves Number
+tips off until you switch them on. Guesses 1 and 2 get a hint reply in the PM
+that names the guess, the direction and the guesses left, for example
+"⬆️ 30 is too low, go higher · 2 guesses left". An exact guess tips double.
+A third guess at or below the target tips the guessed amount. Either way a new
+game starts. Unlike the upstream version, guess-game tips stay within Max tip,
+Limit and Rate per minute, count towards the Tipped total, and ask for
+confirmation when it is on.
 The guess count resets on reload.
 
 Settings are stored in Chrome extension storage and validated before use.

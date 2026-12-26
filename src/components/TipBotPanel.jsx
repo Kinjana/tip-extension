@@ -248,7 +248,7 @@ export default function TipBotPanel() {
           {(saveError || status.settingsError) && <p className="text-xs text-rose-300">{saveError || 'Settings unavailable; tipping blocked. Reload the page.'}</p>}
           <Section title="Tipping">
             <Toggle label="Confirm before tipping (resets on reload)" checked={draft.confirmTips} onChange={value => update(d => ({...d, confirmTips:value}))} />
-            <Toggle label="Number tips" checked={draft.numberTipEnabled} onChange={(value) => update((d) => ({ ...d, numberTipEnabled: value }))} />
+            <Toggle label="Number tips" checked={draft.numberTipEnabled} onChange={(value) => update((d) => ({ ...d, numberTipEnabled: value, guessGame: { ...d.guessGame, enabled: value ? false : d.guessGame.enabled } }))} />
             <Field label="Max tip" value={draft.maxTip} onChange={(value) => update((d) => ({ ...d, maxTip: value }))} />
             <Field label="Limit" value={draft.limit} onChange={(value) => update((d) => ({ ...d, limit: value }))} />
             <Field label="Rate / min" value={draft.rateLimit} onChange={(value) => update((d) => ({ ...d, rateLimit: value }))} />
@@ -261,9 +261,9 @@ export default function TipBotPanel() {
               <Field label="Min" value={draft.random.min} width="w-16" onChange={(value) => update((d) => ({ ...d, random: { ...d.random, min: value } }))} />
               <Field label="Max" value={draft.random.max} width="w-16" onChange={(value) => update((d) => ({ ...d, random: { ...d.random, max: value } }))} />
             </div>
-            <Toggle label="Guess game" checked={draft.guessGame.enabled} onChange={(value) => update((d) => ({ ...d, guessGame: { ...d.guessGame, enabled: value } }))} />
+            <Toggle label="Guess game" checked={draft.guessGame.enabled} onChange={(value) => update((d) => ({ ...d, numberTipEnabled: value ? false : d.numberTipEnabled, guessGame: { ...d.guessGame, enabled: value } }))} />
             <Field label="Target" value={draft.guessGame.target} onChange={(value) => update((d) => ({ ...d, guessGame: { ...d.guessGame, target: value } }))} />
-            <p className="text-xs text-slate-500">Number PMs become guesses. Hints reply in the PM; exact guesses tip double. Limits apply.</p>
+            <p className="text-xs text-slate-500">Number PMs become guesses, so turning this on turns Number tips off. Hints reply in the PM; exact guesses tip double. Limits apply.</p>
           </Section>
 
           <Section title="Regular expressions">
