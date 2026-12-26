@@ -263,7 +263,7 @@ export default function TipBotPanel() {
             </div>
             <Toggle label="Guess game" checked={draft.guessGame.enabled} onChange={(value) => update((d) => ({ ...d, numberTipEnabled: value ? false : d.numberTipEnabled, guessGame: { ...d.guessGame, enabled: value } }))} />
             <Field label="Target" value={draft.guessGame.target} onChange={(value) => update((d) => ({ ...d, guessGame: { ...d.guessGame, target: value } }))} />
-            <p className="text-xs text-slate-500">Number PMs become guesses, so turning this on turns Number tips off. Hints reply in the PM; exact guesses tip double. Limits apply.</p>
+            <p className="text-xs text-slate-500">Number PMs become guesses, so turning this on turns Number tips off. Hints reply in the PM; exact guesses tip double, then the number clears: set a new one to play again. Limits apply.</p>
           </Section>
 
           <Section title="Regular expressions">

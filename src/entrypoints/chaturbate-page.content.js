@@ -1399,10 +1399,13 @@ export default defineContentScript({
   let guessLabel=null, guessAmount=null;
   if(guessMode){
    const game=botStatus.guessGame, guess=Number(value), target=parseInt(game.target,10);
-   if(!Number.isSafeInteger(target)||target<1){status('Guess game on · set a target · nothing sent');return}
+   if(!Number.isSafeInteger(target)||target<1){status('Guess game on · set a new number · nothing sent');return}
    game.guesses=(parseInt(game.guesses,10)||0)+1;dispatchState();
    const n=game.guesses;
-   if(guess===target){resetGuessGame();dispatchState();guessAmount=guess*2;guessLabel='Guess game: exact guess (double)'}
+   if(guess===target){
+    // A found number pays once: clear it (and save that) before limits and confirmation, so repeating it does nothing.
+    resetGuessGame();game.target=0;window.postMessage({source:'tip-bot-page',type:'guess:won'},'*');dispatchState();
+    guessAmount=guess*2;guessLabel='Guess game: exact guess (double) · number cleared'}
    else if(n<3){
     const hint=guessHint(guess<target?'up':'lower',guess,n);
     const scope=list.closest('.PmMessagingTabContents');

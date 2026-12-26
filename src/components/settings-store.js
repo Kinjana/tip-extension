@@ -42,6 +42,8 @@
   const ready=load(); ready.catch(()=>{});
   function hydrate(){ready.then(()=>post('settings:hydrate',current)).catch(e=>post('settings:error',String(e.message||e)))}
   window.addEventListener('message',e=>{if(e.source===window&&e.data?.source==='tip-bot-page'&&e.data.type==='settings:request')hydrate()});
+  // The page reports an exact guess: save the guess-game number as cleared (0) so it can't win again.
+  window.addEventListener('message',e=>{if(e.source!==window||e.data?.source!=='tip-bot-page'||e.data.type!=='guess:won')return;queue=queue.catch(()=>{}).then(async()=>{await ready;if(current?.guessGame?.target>0)await write({...current,guessGame:{...current.guessGame,target:0}})});queue.catch(()=>{})});
   ready.then(hydrate).catch(hydrate);
   api.storage.onChanged.addListener((changes,area)=>{if(area!=='local'||!Object.hasOwn(changes,KEY))return;const next=changes[KEY].newValue;if(!next){current=disk(normalize(defaults));post('settings:hydrate',current);return}const s=disk(normalize(next));if(same(s,current)||same(s,pending))return;current=s;post('settings:hydrate',current)});
   globalThis.tipBotSettingsStore={normalize,save(raw){const s=normalize(raw,true);const job=queue.catch(()=>{}).then(async()=>{await ready; // Write and verify before applying to the active page.

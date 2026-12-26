@@ -10,7 +10,7 @@ const reverseKeys = value => Array.isArray(value) ? value.map(reverseKeys)
     ? Object.fromEntries(Object.keys(value).reverse().map(k => [k, reverseKeys(value[k])])) : value;
 
 function boot(db = {}, legacy = null) {
-  const posts = [];
+  const posts = [], listeners = [];
   const controls = {fault:null};
   const context = vm.createContext({
     chrome:{storage:{local:{
@@ -23,10 +23,11 @@ function boot(db = {}, legacy = null) {
       },
     },onChanged:{addListener(){}}}},
     localStorage:{getItem(){return legacy ? JSON.stringify(legacy) : null}},
-    window:{postMessage(event){posts.push(event)}, addEventListener(){}}
+    window:{postMessage(event){posts.push(event)}, addEventListener(type, fn){listeners.push(fn)}}
   });
   vm.runInContext(code, context);
-  return {store:context.tipBotSettingsStore, db, posts, controls};
+  const fromPage = data => listeners.forEach(fn => fn({source:context.window, data}));
+  return {store:context.tipBotSettingsStore, db, posts, controls, fromPage};
 }
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -78,4 +79,18 @@ test('real verification failures are rejected, including changed rule order', as
   app.controls.fault = null;
   await app.store.save(saved);
   assert.equal(app.posts.filter(x=>x.type==='settings:update').length,2);
+});
+
+test('an exact guess clears and saves the guess-game number', async () => {
+  const app = boot();
+  await tick();
+  const s = app.store.normalize({maxTip:10,limit:10,rateLimit:10,guessGame:{enabled:true,target:42}});
+  await app.store.save(s);
+  assert.equal(app.db[key].guessGame.target, 42);
+  app.fromPage({source:'tip-bot-page', type:'guess:won'});
+  await tick(); await tick();
+  assert.equal(app.db[key].guessGame.target, 0);
+  assert.equal(app.db[key].guessGame.enabled, true);
+  assert.equal(app.db[key].maxTip, 10);
+  app.fromPage({source:'someone-else', type:'guess:won'}); // ignored
 });
