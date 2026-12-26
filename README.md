@@ -116,7 +116,13 @@ The floating panel lets you change settings without chat commands:
 - **Guess game** — three guesses against your private target number.
 - **Regex** — tips based on regex matches in broadcaster messages.
 - **Buying** — gated controls for one-click token package purchases.
-- **Spending** — pulls and caches token spending totals from Chaturbate token stats.
+- **Spending** — shows what your account has tipped today, over 14 days and in
+  total, read from Chaturbate's token history (all tips, not just TipBot's;
+  token purchases are left out). **Refresh** fetches only transactions since
+  the last check. **Rebuild** discards the saved history and downloads it all
+  again; use it if the figures look wrong. Neither button tips or spends. These
+  figures are separate from **Limit**, which counts only TipBot's tips on the
+  current page.
 
 Settings persist in page `localStorage` and are owned by the main-world bot
 entrypoint. The React panel sends settings over `window.postMessage`; the bot
