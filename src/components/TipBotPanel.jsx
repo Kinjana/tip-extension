@@ -229,7 +229,7 @@ export default function TipBotPanel() {
       <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.04] px-4 py-3">
         <div>
           <div className="text-base font-semibold tracking-tight">Tip Bot</div>
-          <div className="text-xs text-slate-400">1.2.9 · Saved regex rules</div>
+          <div className="text-xs text-slate-400">1.2.12 · Saved regex rules</div>
         </div>
         <div className="flex gap-2">
           <button className="rounded-lg bg-white/10 px-2 py-1 text-slate-300 hover:bg-white/15" onClick={() => setCollapsed((value) => !value)}>

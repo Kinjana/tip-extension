@@ -29,7 +29,7 @@ These steps are for Google Chrome on a computer. This is a preview release:
 it spends real tokens, so read step 7 before you use it.
 
 1. Go to this project's **Releases** page on GitHub and download
-   **`TipBot-1.2.9.zip`** (or the newest `TipBot-…zip`) under **Assets**.
+   **`TipBot-1.2.12.zip`** (or the newest `TipBot-…zip`) under **Assets**.
 2. Unzip it. You get a **TipBot** folder with two things inside: **START
    HERE.html**, a step-by-step guide you can open in any browser, and the
    **TipBot extension** folder. Move the **TipBot** folder somewhere you
@@ -158,9 +158,9 @@ Anyone:
 - `rate <n>` — set tokens-per-minute cap; `-1` means unlimited.
 - `update limits` — open the legacy in-page settings prompt.
 
-## 1.2.9 PM preview branch
+## 1.2.12 PM preview
 
-This branch ports the previously distributed 1.2.9 compiled preview back into
+This version ports the previously distributed 1.2.9 compiled preview back into
 the WXT/React sources. The original command descriptions above document the
 upstream version; they do not all apply to this preview. The active listener
 handles incoming broadcaster PMs only: standalone positive integers, `tip random`

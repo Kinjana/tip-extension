@@ -6,7 +6,7 @@ export default defineConfig({
   srcDir: 'src',
   manifest: {
     name: 'TipBot PM Preview',
-    version: '1.2.9',
+    version: '1.2.12',
     description: 'Tips a broadcaster from your account when they send you a private message, within limits you set.',
     permissions: ['activeTab', 'storage'],
     action: {
