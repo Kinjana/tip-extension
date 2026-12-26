@@ -108,10 +108,13 @@ function Toggle({ label, checked, onChange }) {
   );
 }
 
-function Section({ title, children }) {
+function Section({ title, children, tone = 'default' }) {
+  // The spending-limits box is amber so it never blends into the tip settings around it.
+  const box = tone === 'limits' ? 'border-amber-400/50 bg-amber-400/[0.07]' : 'border-white/20 bg-white/[0.05]';
+  const heading = tone === 'limits' ? 'text-amber-200' : 'text-cyan-100';
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 shadow-inner shadow-black/10">
-      <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">{title}</h3>
+    <section className={`rounded-2xl border ${box} p-3 shadow-inner shadow-black/10`}>
+      <h3 className={`mb-3 text-sm font-semibold uppercase tracking-[0.14em] ${heading}`}>{title}</h3>
       <div className="space-y-2">{children}</div>
     </section>
   );
@@ -242,11 +245,11 @@ export default function TipBotPanel() {
       </div>
 
       {!collapsed && (
-        <div className="max-h-[calc(100vh-120px)] space-y-3 overflow-y-auto p-4">
+        <div className="max-h-[calc(100vh-120px)] space-y-5 overflow-y-auto p-4">
           <div className="rounded-2xl border border-cyan-400/20 bg-cyan-400/10 p-3 text-xs text-cyan-100">{statusLine}</div>
 
           {(saveError || status.settingsError) && <p className="text-xs text-rose-300">{saveError || 'Settings unavailable; tipping blocked. Reload the page.'}</p>}
-          <Section title="Spending limits">
+          <Section title="Spending limits" tone="limits">
             <p className="text-xs text-slate-300">These token limits apply to every TipBot tip on this page.</p>
             <Field label="Max tip" value={draft.maxTip} onChange={(value) => update((d) => ({ ...d, maxTip: value }))} />
             <Field label="Limit per page" value={draft.limit} onChange={(value) => update((d) => ({ ...d, limit: value }))} />
@@ -259,7 +262,9 @@ export default function TipBotPanel() {
             <Toggle label="Number tips" checked={draft.numberTipEnabled} onChange={(value) => update((d) => ({ ...d, numberTipEnabled: value, guessGame: { ...d.guessGame, enabled: value ? false : d.guessGame.enabled } }))} />
             <p className="text-xs text-slate-300">A PM containing just “10” requests a 10-token tip.</p>
             <Toggle label="Guess game" checked={draft.guessGame.enabled} onChange={(value) => update((d) => ({ ...d, numberTipEnabled: value ? false : d.numberTipEnabled, guessGame: { ...d.guessGame, enabled: value } }))} />
-            <Field label="Target" value={draft.guessGame.target} onChange={(value) => update((d) => ({ ...d, guessGame: { ...d.guessGame, target: value } }))} />
+            <div className="ml-3 border-l-2 border-white/15 pl-3">
+              <Field label="Target" value={draft.guessGame.target} onChange={(value) => update((d) => ({ ...d, guessGame: { ...d.guessGame, target: value } }))} />
+            </div>
             <p className="text-xs text-slate-300">Choose one mode at a time. In Guess game, numbers are guesses. An exact guess requests double and clears the target.</p>
           </Section>
 
