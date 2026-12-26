@@ -28,14 +28,17 @@ By using TipBot you accept the following:
 These steps are for Google Chrome on a computer. This is a preview release:
 it spends real tokens, so read step 7 before you use it.
 
-1. Go to this project's **Releases** page on GitHub and download the file
-   ending in **`-chrome.zip`** (for example `tip-extension-1.2.9-chrome.zip`).
-2. Unzip it. You get a folder with the same name. Put that folder somewhere you
+1. Go to this project's **Releases** page on GitHub and download
+   **`TipBot-1.2.9.zip`** (or the newest `TipBot-…zip`) under **Assets**.
+2. Unzip it. You get a **TipBot** folder with two things inside: **START
+   HERE.html**, a step-by-step guide you can open in any browser, and the
+   **TipBot extension** folder. Move the **TipBot** folder somewhere you
    won't delete it, such as your Documents folder. Chrome loads the extension
-   from this folder every time it starts.
+   from it every time it starts.
 3. In Chrome, type `chrome://extensions` in the address bar and press Enter.
 4. Turn on **Developer mode** with the switch in the top-right corner.
-5. Click **Load unpacked** and choose the folder from step 2.
+5. Click **Load unpacked**, open the **TipBot** folder, click once on the
+   **TipBot extension** folder inside it (don't open it), and confirm.
 6. Optional: click the puzzle-piece icon in Chrome's toolbar and pin
    **TipBot PM Preview** so its button is always visible. The button shows and
    hides the panel.
@@ -47,8 +50,8 @@ it spends real tokens, so read step 7 before you use it.
 **Install only one copy.** If two copies are turned on at once, both react to
 the same message and every tip is sent twice.
 
-**Updating:** download the new zip, replace the old folder with the new one,
-then click the circular reload arrow on the TipBot card in
+**Updating:** download the new zip, replace the old **TipBot** folder with the
+new one, then click the circular reload arrow on the TipBot card in
 `chrome://extensions`. Don't load the new folder as a second copy.
 
 **Removing:** click **Remove** on the TipBot card in `chrome://extensions`.
