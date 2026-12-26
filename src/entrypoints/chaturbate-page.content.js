@@ -139,6 +139,13 @@ export default defineContentScript({
             const left = 3 - guessNumber;
             return `${phrases[index % phrases.length](guess)} · ${left === 1 ? 'Last guess!' : left + ' guesses left'}`;
         }
+
+        // Closing message after the third guess (not used for an exact guess).
+        function guessFinal(direction, guess) {
+            return direction === 'lower'
+                ? `⬇️ ${guess} is too high · No tip this time · Guess another number to play again`
+                : `⬆️ ${guess} is too low · Game over · Guess another number to play again`;
+        }
         
         function handleGuessGameNumber(broadcasterUsername, guess) {
             const game = botStatus.guessGame;
@@ -1456,7 +1463,9 @@ export default defineContentScript({
    }
    else{
     resetGuessGame();dispatchState();
-    if(guess>target){status('Guess 3/3 above target · nothing sent · new game');return}
+    // Third guess: always tell the broadcaster how it ended and that a new game has started.
+    sendPmHint(guessFinal(guess>target?'lower':'up',guess),3);
+    if(guess>target)return; // too high: no tip
     guessAmount=guess;guessLabel='Guess game: 3rd guess';
    }
   }

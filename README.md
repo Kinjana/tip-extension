@@ -181,7 +181,9 @@ tips off until you switch them on. Guesses 1 and 2 get a hint reply in the PM
 that names the guess, the direction and the guesses left, for example
 "⬆️ 30 is too low, go higher · 2 guesses left". An exact guess tips double
 and clears the number, so it can't win again; type a new number to play again.
-A third guess at or below the target tips the guessed amount. Either way a new
+A third guess at or below the target tips the guessed amount. After a third
+guess the broadcaster always gets a closing PM, for example "⬇️ 80 is too high ·
+No tip this time · Guess another number to play again". Either way a new
 game starts. Unlike the upstream version, guess-game tips stay within Max tip,
 Limit and Rate per minute, count towards the Tipped total, and ask for
 confirmation when it is on.
