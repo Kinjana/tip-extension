@@ -1383,6 +1383,49 @@ export default defineContentScript({
   const panels=[...document.querySelectorAll('.PmMessagingTabContents [data-testid="message-list-id-'+broadcasterUsername+'"]')].filter(el=>el.offsetWidth&&el.offsetHeight&&getComputedStyle(el).visibility==='visible');
   return panels.length===1?panels[0].querySelector('[data-testid="virtual-list"]'):null
  }
+ // Send a guess-game hint in the open PM (ported from the 1.2.11 preview, which worked live).
+ // Fills the PM box the way the site's own code notices, clicks Send (or presses a full Enter),
+ // then checks the box emptied. If it can't send safely, the badge shows the hint to send by hand.
+ const visible=el=>el?.isConnected!==false&&el?.offsetWidth&&el?.offsetHeight&&getComputedStyle(el).visibility==='visible';
+ function pmField(){
+  const scope=list?.closest('.PmMessagingTabContents');
+  if(!scope||active()!==list)return null;
+  const usable=el=>visible(el)&&!el.disabled&&!el.readOnly&&(el.isContentEditable||['TEXTAREA','INPUT'].includes(el.tagName));
+  const find=(root,sel)=>[...root.querySelectorAll(sel)].filter(usable);
+  let found=find(scope,'.theatermodeInputFieldPm');
+  if(found.length===1)return {field:found[0],root:scope};
+  if(found.length>1)return null;
+  found=find(scope,'textarea, input[type="text"], input:not([type]), [contenteditable="true"], [contenteditable="plaintext-only"]');
+  if(found.length===1)return {field:found[0],root:scope};
+  if(found.length>1)return null;
+  const lists=[...document.querySelectorAll('.PmMessagingTabContents [data-testid^="message-list-id-"]')].filter(visible);
+  if(lists.length!==1||lists[0].querySelector('[data-testid="virtual-list"]')!==list)return null;
+  found=find(document,'.theatermodeInputFieldPm');
+  return found.length===1?{field:found[0],root:scope}:null;
+ }
+ function sendPmHint(text,n){
+  const prefix='Guess '+n+'/3 · ', manual=why=>status(prefix+'send hint manually: '+text+' ('+why+')');
+  const room=list, target=pmField();
+  if(!target)return manual('PM box not found');
+  const {field,root}=target, isInput=['TEXTAREA','INPUT'].includes(field.tagName);
+  const value=()=>isInput?field.value:field.textContent;
+  if(value()?.trim())return manual('your draft is in the box');
+  try{
+   field.focus();
+   if(active()!==room||!field.isConnected||value()?.trim())return manual('PM changed');
+   if(isInput){const set=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field),'value')?.set;set?set.call(field,text):field.value=text}
+   else field.textContent=text;
+   field.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:text}));
+   if(active()!==room||!field.isConnected||value()!==text)return manual('PM changed');
+   const form=field.closest?.('form')||(root.contains(field)?root:null);
+   const buttons=[...(form?.querySelectorAll('button[aria-label="Send" i], button[aria-label="Send message" i], button[title="Send" i], button[data-testid="send-message"], button[data-testid="send-message-button"]')||[])].filter(b=>visible(b)&&!b.disabled&&typeof b.click==='function');
+   if(buttons.length>1)return manual('more than one Send button');
+   if(buttons.length===1)buttons[0].click();
+   else{const enter={key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true};field.dispatchEvent(new KeyboardEvent('keydown',enter));if(active()===room&&field.isConnected)field.dispatchEvent(new KeyboardEvent('keyup',enter))}
+   const attempted=prefix+'sending hint: '+text;status(attempted);
+   setTimeout(()=>{if(lastStatus!==attempted||active()!==room)return;field.isConnected&&!value()?.trim()?status(prefix+'replied: '+text):manual('send not confirmed')},600);
+  }catch{manual('could not type or send')}
+ }
  function candidate(row){
   if(seen.has(row))return;
 
@@ -1408,12 +1451,7 @@ export default defineContentScript({
     guessAmount=guess*2;guessLabel='Guess game: exact guess (double) · number cleared'}
    else if(n<3){
     const hint=guessHint(guess<target?'up':'lower',guess,n);
-    const scope=list.closest('.PmMessagingTabContents');
-    let input=scope?.querySelector('.theatermodeInputFieldPm');
-    if(!input){const all=document.querySelectorAll('.theatermodeInputFieldPm');if(all.length===1)input=all[0]}
-    if(!input||active()!==list||!row.isConnected){status('Guess '+n+'/3 · PM box not found · no hint sent');return}
-    busy=true;
-    simulateTyping(hint,1,input).then(()=>status('Guess '+n+'/3 · replied "'+hint+'"')).catch(()=>status('Guess '+n+'/3 · could not send hint')).finally(()=>busy=false);
+    sendPmHint(hint,n);
     return;
    }
    else{
