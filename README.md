@@ -7,6 +7,39 @@ Tailwind floating control panel.
 > This automates real token tips and token purchases. Test carefully and make
 > sure this use is permitted by the site's terms before using it.
 
+## Install (no coding needed)
+
+These steps are for Google Chrome on a computer. This is a preview release:
+it spends real tokens, so read step 7 before you use it.
+
+1. Go to this project's **Releases** page on GitHub and download the file
+   ending in **`-chrome.zip`** (for example `tip-extension-1.2.9-chrome.zip`).
+2. Unzip it. You get a folder with the same name. Put that folder somewhere you
+   won't delete it, such as your Documents folder. Chrome loads the extension
+   from this folder every time it starts.
+3. In Chrome, type `chrome://extensions` in the address bar and press Enter.
+4. Turn on **Developer mode** with the switch in the top-right corner.
+5. Click **Load unpacked** and choose the folder from step 2.
+6. Optional: click the puzzle-piece icon in Chrome's toolbar and pin
+   **TipBot PM Preview** so its button is always visible. The button shows and
+   hides the panel.
+7. Open a broadcaster's page. The TipBot panel appears. **All limits start at
+   0, which blocks every tip.** Set the limits you are willing to spend before
+   anything will tip. `-1` means unlimited; avoid it unless you are sure.
+   Limits count per page visit: reloading the page starts the count again.
+
+**Install only one copy.** If two copies are turned on at once, both react to
+the same message and every tip is sent twice.
+
+**Updating:** download the new zip, replace the old folder with the new one,
+then click the circular reload arrow on the TipBot card in
+`chrome://extensions`. Don't load the new folder as a second copy.
+
+**Removing:** click **Remove** on the TipBot card in `chrome://extensions`.
+
+Chrome may show a notice about developer-mode extensions. That is expected for
+extensions installed this way rather than from the Chrome Web Store.
+
 ## Stack
 
 - **WXT** — extension framework and build/zip tooling.
