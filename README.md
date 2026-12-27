@@ -1,11 +1,13 @@
 # Chaturbate Tip Bot
 
+<table align="center"><tr><td align="center">
+<h3>⚠️ TipBot sends real tips with real tokens.</h3>
+Read <a href="#before-you-use-it">Before you use it</a> before using it.<br>Start with small limits. This is a preview, not a finished product.
+</td></tr></table>
+
 A Chrome extension that tips a broadcaster from your account when they send
 you a private message (PM), within spending limits you set. Version 1.2.15 is a
 preview.
-
-> **TipBot sends real tips with real tokens.** Start with small limits, and
-> read [Before you use it](#before-you-use-it) first.
 
 ## Before you use it
 
