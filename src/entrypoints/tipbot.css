@@ -3,14 +3,14 @@
 /* Pixels, not rem: rem follows the website's base text size, which can shrink the whole panel. */
 @theme {
   --spacing: 4px;
-  --text-xs: 16px;
-  --text-sm: 18px;
-  --text-base: 20px;
-  --text-xl: 22px;
+  --text-xs: 13px;
+  --text-sm: 15px;
+  --text-base: 16px;
+  --text-xl: 17px;
 }
 
 :host {
-  font-size: 18px;
+  font-size: 15px;
 }
 
 .tip-bot-root {
@@ -49,7 +49,7 @@
   justify-content:space-between
 }
 .tb-rule-hint {
-  font-size:16px;
+  font-size:13px;
   color:#cbd5e1;
   line-height:1.45
 }

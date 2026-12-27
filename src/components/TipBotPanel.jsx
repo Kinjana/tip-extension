@@ -14,7 +14,7 @@ const emptySettings = {
 
 const BROADCASTER_RULES_WARNING = `CAUTION: this lets the broadcaster put a price on words you type.
 
-If they PM "hello equals 5", every "hello" you send, by PM (or in public chat, if you switch that on), asks for a 5-token tip. They choose the words and the amounts, and can change the amounts at any time.
+If they PM "hello = 5", every "hello" you send, by PM (or in public chat, if you switch that on), asks for a 5-token tip. They choose the words and the amounts, and can change the amounts at any time.
 
 Only your spending limits and "Confirm before tipping" stand in the way. With confirmations off, tips go out without asking, up to your limits. Tipped tokens can't be got back.
 
@@ -126,7 +126,7 @@ function PauseButton({ stopped, onClick, className = '' }) {
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-xl border-2 px-5 py-3 text-xl font-bold ${stopped ? 'border-red-600 bg-white text-red-700 hover:bg-red-50' : 'border-white bg-red-600 text-white hover:bg-red-700'} ${className}`}
+      className={`rounded-xl border-2 px-3 py-1.5 text-xs font-bold ${stopped ? 'border-red-600 bg-white text-red-700 hover:bg-red-50' : 'border-white bg-red-600 text-white hover:bg-red-700'} ${className}`}
     >
       {stopped ? '▶ Paused · Resume' : '❚❚ Pause tipping'}
     </button>
@@ -275,7 +275,7 @@ export default function TipBotPanel() {
   if (collapsed) {
     return (
       <div className="tip-bot-root fixed right-5 top-20 z-[2147483647] flex gap-2">
-        <button type="button" aria-expanded="false" className="rounded-xl border-2 border-slate-950 bg-white px-5 py-3 text-xl font-bold text-slate-950 shadow-lg shadow-black/50 hover:bg-slate-200" onClick={() => setCollapsed(false)}>
+        <button type="button" aria-expanded="false" className="rounded-xl border-2 border-slate-950 bg-white px-3 py-1.5 text-xs font-bold text-slate-950 shadow-lg shadow-black/50 hover:bg-slate-200" onClick={() => setCollapsed(false)}>
           ⚙ TipBot settings
         </button>
         <PauseButton stopped={status.stopped} onClick={toggleStopped} className="shadow-lg shadow-black/50" />
@@ -284,14 +284,14 @@ export default function TipBotPanel() {
   }
 
   return (
-    <div className="tip-bot-root fixed right-5 top-20 z-[2147483647] w-[460px] max-w-[calc(100vw-40px)] overflow-hidden rounded-3xl border border-white/10 bg-slate-950/95 text-sm text-slate-100 shadow-2xl shadow-black/50 backdrop-blur-xl">
+    <div className="tip-bot-root fixed right-5 top-20 z-[2147483647] w-[400px] max-w-[calc(100vw-40px)] overflow-hidden rounded-3xl border border-white/10 bg-slate-950/95 text-sm text-slate-100 shadow-2xl shadow-black/50 backdrop-blur-xl">
       <div className="space-y-3 border-b border-white/10 bg-white/[0.04] px-4 py-3">
         <div className="flex items-center justify-between">
           <div>
             <div className="text-base font-semibold tracking-tight">Tip Bot</div>
-            <div className="text-xs text-slate-400">1.2.13 · Saved phrase rules</div>
+            <div className="text-xs text-slate-400">1.2.15 · Saved phrase rules</div>
           </div>
-          <button type="button" aria-expanded="true" className="rounded-xl bg-white px-5 py-3 text-xl font-bold text-slate-950 hover:bg-slate-200" onClick={() => setCollapsed(true)}>
+          <button type="button" aria-expanded="true" className="rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-slate-200" onClick={() => setCollapsed(true)}>
             Minimize
           </button>
         </div>
@@ -336,7 +336,7 @@ export default function TipBotPanel() {
               if (!status.settingsReady || (broadcasterRules && !window.confirm(BROADCASTER_RULES_WARNING))) return;
               update(d => ({...d, regexTip:{...d.regexTip, broadcasterRules}}));
             }} />
-            <p className="tb-rule-hint">A PM like “good boy = 20” or “good boy equals 20” adds the phrase at 20 tokens. It tips when you say “good boy” by PM in that broadcaster’s room. Requires Phrase tips. Prices must be positive whole numbers within all three limits. If all are unlimited, the maximum price is 100 tokens.</p>
+            <p className="tb-rule-hint">A PM like “good boy = 20” adds the phrase at 20 tokens. It tips when you say “good boy” by PM in that broadcaster’s room. Requires Phrase tips. Prices must be positive whole numbers within all three limits. If all are unlimited, the maximum price is 100 tokens.</p>
             <Toggle label="Broadcaster’s phrases: also tip when I say them in public chat" checked={draft.regexTip.publicChat} onChange={publicChat => update(d => ({...d, regexTip:{...d.regexTip, publicChat}}))} />
             {draft.regexTip.rules.map((rule, index) => {
               const changeRule = patch => update(d => ({...d, regexTip:{...d.regexTip, rules:d.regexTip.rules.map((r,j) => j === index ? {...r,...patch} : r)}}));

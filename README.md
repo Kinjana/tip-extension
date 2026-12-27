@@ -1,7 +1,7 @@
 # Chaturbate Tip Bot
 
 A Chrome extension that tips a broadcaster from your account when they send
-you a private message (PM), within spending limits you set. Version 1.2.13 is a
+you a private message (PM), within spending limits you set. Version 1.2.15 is a
 preview.
 
 > **TipBot sends real tips with real tokens.** Start with small limits, and
@@ -29,7 +29,7 @@ These steps are for Google Chrome on a computer. This is a preview release:
 it spends real tokens, so read step 7 before you use it.
 
 1. Go to this project's **Releases** page on GitHub and download
-   **`TipBot-1.2.13.zip`** (or the newest `TipBot-…zip`) under **Assets**.
+   **`TipBot-1.2.15.zip`** (or the newest `TipBot-…zip`) under **Assets**.
 2. Unzip it. You get a **TipBot** folder with two things inside: **START
    HERE.html**, a step-by-step guide you can open in any browser, and the
    **TipBot extension** folder. Move the **TipBot** folder somewhere you
@@ -74,7 +74,7 @@ chat too if you switch that on.
 | **Random** (Min, Max) | `tip random` | tips a random amount from Min to Max |
 | **Guess game** (Target) | a number on its own | treats it as a guess (see below) |
 | **Phrase tips** (rules) | a message containing one of your phrases | tips the rule's amount each time it appears |
-| **Broadcaster can add phrases** | `good boy = 20` or `good boy equals 20` | saves the phrase; tips 20 when **you** say "good boy" |
+| **Broadcaster can add phrases** | `good boy = 20` | saves the phrase; tips 20 when **you** say "good boy" |
 
 Every tip is checked against your spending limits first, and asks you to
 confirm while **Confirm before tipping** is on.
@@ -82,6 +82,8 @@ confirm while **Confirm before tipping** is on.
 ### The buttons
 
 Every page starts with the panel minimized to two buttons:
+
+<img src="docs/images/buttons.png" width="320" alt="The TipBot settings and Pause tipping buttons">
 
 - **⚙ TipBot settings** opens the panel. **Minimize** closes it again.
 - **Pause tipping** stops all tips, replies and new phrases at once, in every
@@ -91,6 +93,8 @@ Every page starts with the panel minimized to two buttons:
   and a sent tip can't be recalled. Set limits you can afford to reach.
 
 ### The panel
+
+<img src="docs/images/limits.png" width="380" alt="The panel open at Spending limits"> <img src="docs/images/phrases.png" width="380" alt="The Phrases section with a phrase added by a broadcaster">
 
 - **Spending limits** (amber box) — **Max tip** is the biggest single tip;
   **Limit per page** is the most TipBot may tip in total on this page;
@@ -116,7 +120,7 @@ Every page starts with the panel minimized to two buttons:
   setting off tip after tip. Phrases said in between are ignored, not saved up.
 - **Broadcaster can add phrases** (off by default, and needs **Phrase tips**
   on) — lets the broadcaster put a price on words you type. If they PM
-  `good boy = 20` or `good boy equals 20`, each "good boy" in a PM you send them asks for a
+  `good boy = 20`, each "good boy" in a PM you send them asks for a
   20-token tip, within your spending limits and confirmation. Turning it on
   shows a warning you must accept. Sending the same phrase with a new number
   changes the amount. New prices must be positive whole numbers within all three
@@ -167,11 +171,29 @@ send by hand. The guess count resets when you reload the page.
 
 ### Status box
 
+<img src="docs/images/status.png" width="380" alt="The status box">
+
 The box in the bottom-left corner of the page shows what TipBot is doing:
 **Listening** when it's ready, **PAUSED** while tipping is paused, **Tip outside limits · nothing sent** when a
 limit stopped a tip, **Submitted · check balance** after a tip, and
 **Settings error · blocked** if settings couldn't load (reload the page). It
 turns orange-red while confirmations are off.
+
+### If something isn't working
+
+**Try refreshing the page first.** That fixes most problems, including chat
+messages that stop going through. Then open your PM with the broadcaster again
+and wait for the status box to say **Listening**.
+
+- **Check your token balance before repeating a tip**, in case it was sent.
+- Refreshing sets the **Limit per page** and **Rate / min** counts back to zero
+  and turns **Confirm before tipping** back on. Your settings and phrases are
+  kept.
+- Look for a confirmation pop-up waiting for an answer: the page is frozen
+  until you answer it.
+- Still stuck? Read the status box, which usually gives the reason. After an
+  update, also click the reload arrow on the TipBot card in
+  `chrome://extensions`, then refresh the page.
 
 ### Good to know
 

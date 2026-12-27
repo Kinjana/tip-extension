@@ -1413,7 +1413,7 @@ export default defineContentScript({
  const badge=document.createElement('div');
  badge.style.cssText='position:fixed;bottom:12px;left:12px;background:#102b40;color:white;padding:8px 14px;border-radius:8px;font:16px system-ui;z-index:2147483646;pointer-events:none';
  document.body.append(badge);
- let lastStatus='Open room PM';function status(msg=lastStatus){lastStatus=msg;const label='TipBot 1.2.13 · '+(settingsError?'Settings error · blocked':!settingsReady?'Loading settings · blocked':botStatus.stopped?'PAUSED · no tips':msg)+' · '+(botStatus.confirmTips===false?'Confirmations off':'Confirmations on');if(badge.textContent!==label)badge.textContent=label}
+ let lastStatus='Open room PM';function status(msg=lastStatus){lastStatus=msg;const label='TipBot 1.2.15 · '+(settingsError?'Settings error · blocked':!settingsReady?'Loading settings · blocked':botStatus.stopped?'PAUSED · no tips':msg)+' · '+(botStatus.confirmTips===false?'Confirmations off':'Confirmations on');if(badge.textContent!==label)badge.textContent=label}
  botStatus.showMode=()=>{badge.style.background=botStatus.stopped?'#b00020':botStatus.confirmTips===false?'#992809':'#102b40';status()};
  botStatus.showStatus=status;
  const seen=new WeakSet();
