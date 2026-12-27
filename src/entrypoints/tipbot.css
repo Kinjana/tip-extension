@@ -1,7 +1,20 @@
 @import "tailwindcss";
 
+/* Pixels, not rem: rem follows the website's base text size, which can shrink the whole panel. */
+@theme {
+  --spacing: 4px;
+  --text-xs: 16px;
+  --text-sm: 18px;
+  --text-base: 20px;
+  --text-xl: 22px;
+}
+
 :host {
-  font-size: 14px;
+  font-size: 18px;
+}
+
+.tip-bot-root {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 .tip-bot-root,
@@ -36,7 +49,7 @@
   justify-content:space-between
 }
 .tb-rule-hint {
-  font-size:12px;
+  font-size:16px;
   color:#cbd5e1;
   line-height:1.45
 }

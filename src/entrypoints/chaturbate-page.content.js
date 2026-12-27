@@ -1,3 +1,6 @@
+import { pmInbox } from '../components/pm-inbox.js';
+import { countPhrase, parsePriceMessage } from '../components/phrase-match.js';
+
 export default defineContentScript({
     matches: ['https://chaturbate.com/*'],
     world: 'MAIN',
@@ -1259,6 +1262,7 @@ export default defineContentScript({
         function plainStatus() {
             return {
                 settingsReady, settingsError,
+                stopped: botStatus.stopped === true,
                 settings: {
                     confirmTips: botStatus.confirmTips !== false,
                     numberTipEnabled: botStatus.numberTipEnabled,
@@ -1289,7 +1293,19 @@ export default defineContentScript({
             }
         }
         
+        // Pause button: while stopped, nothing tips, replies or adds phrases.
+        function setStopped(value) {
+            const changed = botStatus.stopped !== value;
+            botStatus.stopped = value;
+            if (value && botStatus.repeatInterval) {
+                clearInterval(botStatus.repeatInterval);
+                botStatus.repeatInterval = null;
+            }
+            if (changed) botStatus.showMode?.();
+        }
+
         function applyPanelSettings(settings, hydrate = false) {
+            setStopped(settings.stopped === true);
             const before = botStatus.confirmTips !== false;
             botStatus.confirmTips = hydrate ? true : settings.confirmTips !== false ||
                 (before && !confirm('Allow automatic PM tips in this room until reload? Matching messages can spend tokens without asking, including messages redisplayed by the site. Check your limits first.'));
@@ -1317,6 +1333,8 @@ export default defineContentScript({
             }
             botStatus.regexTip = {
                 enabled: !!(settings.regexTip && settings.regexTip.enabled),
+                broadcasterRules: settings.regexTip?.broadcasterRules === true,
+                publicChat: settings.regexTip?.publicChat === true,
                 pattern: String((settings.regexTip && settings.regexTip.pattern) || '').trim(),
                 perMatch: parseInt(settings.regexTip && settings.regexTip.perMatch, 10) || 0,
                 rules: Array.isArray(settings.regexTip?.rules) ? settings.regexTip.rules : []
@@ -1336,11 +1354,25 @@ export default defineContentScript({
             window.addEventListener('message', (event) => {
                 if (event.source !== window || !event.data || event.data.source !== 'tip-bot-ui') return;
         
+                if (event.data.type === 'tips:stopped') {
+                    setStopped(event.data.payload === true);
+                    dispatchState();
+                }
                 if (event.data.type === 'settings:hydrate') {
                     applyPanelSettings(event.data.payload || {}, true);
                 }
                 if (event.data.type === 'settings:update' && settingsReady) {
                     applyPanelSettings(event.data.payload || {});
+                }
+                if (event.data.type === 'rule:added' && settingsReady) {
+                    const {rule, rules} = event.data.payload;
+                    botStatus.regexTip.rules = rules;
+                    const saved = rules.find(r => r.from === rule.from && r.phrase.toLowerCase() === rule.phrase.toLowerCase());
+                    botStatus.showStatus?.('Rule saved · ' + rule.perMatch + ' tokens per match' + (saved?.enabled ? '' : ' · switched off in panel'));
+                    dispatchState();
+                }
+                if (event.data.type === 'rule:error') {
+                    botStatus.showStatus?.('Rule not added · ' + event.data.payload);
                 }
                 if (event.data.type === 'settings:error') {
                     settingsReady = false;
@@ -1381,10 +1413,11 @@ export default defineContentScript({
  const badge=document.createElement('div');
  badge.style.cssText='position:fixed;bottom:12px;left:12px;background:#102b40;color:white;padding:8px 14px;border-radius:8px;font:16px system-ui;z-index:2147483646;pointer-events:none';
  document.body.append(badge);
- let lastStatus='Open room PM';function status(msg=lastStatus){lastStatus=msg;const label='TipBot 1.2.12 · '+(settingsError?'Settings error · blocked':!settingsReady?'Loading settings · blocked':msg)+' · '+(botStatus.confirmTips===false?'Confirmations off':'Confirmations on');if(badge.textContent!==label)badge.textContent=label}
- botStatus.showMode=()=>{badge.style.background=botStatus.confirmTips===false?'#992809':'#102b40';status()};
+ let lastStatus='Open room PM';function status(msg=lastStatus){lastStatus=msg;const label='TipBot 1.2.13 · '+(settingsError?'Settings error · blocked':!settingsReady?'Loading settings · blocked':botStatus.stopped?'PAUSED · no tips':msg)+' · '+(botStatus.confirmTips===false?'Confirmations off':'Confirmations on');if(badge.textContent!==label)badge.textContent=label}
+ botStatus.showMode=()=>{badge.style.background=botStatus.stopped?'#b00020':botStatus.confirmTips===false?'#992809':'#102b40';status()};
+ botStatus.showStatus=status;
  const seen=new WeakSet();
- let list,observer,readyAt,busy=false;
+ let list,observer,busy=false,loading=false;
  function active(){
   if(document.hidden||location.pathname.split('/')[1]!==broadcasterUsername||!/^\w+$/.test(broadcasterUsername))return null;
   const panels=[...document.querySelectorAll('.PmMessagingTabContents [data-testid="message-list-id-'+broadcasterUsername+'"]')].filter(el=>el.offsetWidth&&el.offsetHeight&&getComputedStyle(el).visibility==='visible');
@@ -1433,16 +1466,83 @@ export default defineContentScript({
    setTimeout(()=>{if(lastStatus!==attempted||active()!==room)return;field.isConnected&&!value()?.trim()?status(prefix+'replied: '+text):manual('send not confirmed')},600);
   }catch{manual('could not type or send')}
  }
- function candidate(row){
-  if(seen.has(row))return;
+ // Phrases a broadcaster priced ("good boy equals 20") tip when the user sends them, by PM or in public chat.
+ // The site's markup for sent messages isn't relied on: remember what the user really typed and sent, then
+ // wait for that text to appear as a new message. No loops: only trusted key presses and clicks count (never
+ // the bot's own replies), one send gives one tip at most, and tip announcements are ignored.
+ const squash=text=>text.replace(/\s+/g,' ').trim();
+ let typed=null;
+ // Phrase tips are spaced out and capped, so an automatic "thanks, good boy" can't keep setting off the next one.
+ const PHRASE_PAUSE=5000, PHRASE_MAX=3, PHRASE_WINDOW=120000;let phrasePauseUntil=0, phraseTimes=[];
+ // First enabled rule found in the text: this broadcaster's rules for the user's own PMs, the user's rules for received ones.
+ function firstRule(value,own){
+  if(!botStatus.regexTip?.enabled)return null;
+  for(const rule of botStatus.regexTip.rules||[]){
+   if(!rule.enabled||!rule.phrase||!Number.isSafeInteger(rule.perMatch)||rule.perMatch<1)continue;
+   if(own?rule.from!==broadcasterUsername.toLowerCase():rule.from)continue;
+   const count=countPhrase(value,rule.phrase,rule.ignoreCase);if(count)return {rule,count};
+  }
+  return null;
+ }
+ const inRoom=()=>!document.hidden&&location.pathname.split('/')[1]===broadcasterUsername;
+ const textOf=field=>squash((field.isContentEditable?field.innerText:field.value)||'');
+ function publicField(el,pm){
+  const field=el?.closest?.('textarea,input[type="text"],input:not([type]),[contenteditable="true"],[contenteditable="plaintext-only"]');
+  return field&&field!==pm&&visible(field)&&inRoom()&&!field.closest('.PmMessagingTabContents,.theatermodeInputFieldPm')?field:null;
+ }
+ function forget(){typed?.watcher?.disconnect();typed=null}
+ function noteTyped(event){
+  if(!event.isTrusted||(event.type==='keydown'&&(event.key!=='Enter'||event.repeat||event.shiftKey||event.isComposing)))return;
+  const pm=pmField()?.field, chat=publicField(event.type==='keydown'?event.target:document.activeElement,pm), field=chat||pm;
+  const text=field&&textOf(field);
+  if(!text)return;
+  forget();
+  if((chat&&!botStatus.regexTip.publicChat)||parsePriceMessage(text)||!firstRule(text,true))return;
+  const note=typed={text,room:list,at:Date.now(),open:!!chat,field};
+  if(chat){note.watcher=new MutationObserver(records=>sentPublic(note,records));note.watcher.observe(document.body,{childList:true,subtree:true})}
+  setTimeout(()=>{if(typed!==note)return;forget();if(event.type==='keydown'&&field.contains(event.target))status('Your message was not seen in the chat · nothing sent')},10000);
+ }
+ document.addEventListener('keydown',noteTyped,true);document.addEventListener('pointerdown',noteTyped,true);
+ function sentPublic(note,records){
+  if(typed!==note||note.found)return;
+  const row=records.flatMap(rec=>[...rec.addedNodes]).find(node=>{
+   if(node.nodeType!==1||node===badge||node.contains(note.field)||note.field.contains(node)||node.closest('.PmMessagingTabContents')||node.querySelector('.PmMessagingTabContents'))return false;
+   const text=squash(node.textContent||'');
+   return text.includes(note.text)&&!/\btipped\s+\d/i.test(text.replace(note.text,' '));
+  });
+  if(!row)return;
+  note.found=true;
+  // The box must have emptied: a draft that was never sent doesn't count, even if someone else says the phrase.
+  setTimeout(()=>{if(typed!==note)return;if(note.field.isConnected&&textOf(note.field)===note.text){note.found=false;return}forget();candidate(row,note.text,true)},50);
+ }
+ function sentRow(last,records){
+  if(!typed||typed.open||typed.room!==list||Date.now()-typed.at>10000||last.querySelector('[data-testid="received-message"],.message-row-notice'))return false;
+  const added=records.flatMap(rec=>[...rec.addedNodes]).filter(node=>node===last||node.contains(last)||last.contains(node));
+  return added.some(node=>squash((last.contains(node)?node:last).textContent||'').includes(typed.text));
+ }
+ // own: the text of a message the user just sent (open: in public chat); otherwise the row is checked as a PM from the broadcaster.
+ function candidate(row,own=null,open=false){
+  const here=()=>open?inRoom()&&botStatus.regexTip.publicChat:active()===list;
+  if(!own&&seen.has(row))return;
+  if(botStatus.stopped){seen.add(row);return} // Marked as seen, so resuming never acts on it.
+  if(own&&busy){status('Still sending the last tip · nothing sent');return}
 
-  if(!settingsReady||settingsError||busy||Date.now()<readyAt||active()!==list||!row.offsetHeight||row.querySelector('.message-row-notice,.outgoing,[data-own="true"]'))return;
+  if(!settingsReady||settingsError||busy||(!open&&(!inbox.ready()||!row.offsetHeight))||!here()||(!own&&row.querySelector('.message-row-notice,.outgoing,[data-own="true"]')))return;
   const body=row.querySelector('[data-testid="received-message"] [data-testid="message-contents"]');
-  if(!body||!body.innerText.trim())return;
+  if(!own&&(!body||!body.innerText.trim()))return;
   seen.add(row);
-  const value=body.innerText.trim().replace(/\u00a0/g," ");
-  const randomTip=/^tip[ \t]+random$/i.test(value);
-  const regexTip=!randomTip&&!/^[1-9]\d*$/.test(value);
+  const value=own??body.innerText.trim().replace(/\u00a0/g," ");
+  const randomTip=!own&&/^tip[ \t]+random$/i.test(value);
+  // "good boy equals 20" from the broadcaster defines a rule; the defining message itself never tips.
+  const definition=!own&&botStatus.regexTip?.enabled?parsePriceMessage(value):null;
+  if(definition){
+   if(definition.error){status('Rule rejected · '+definition.error+' · nothing sent');return}
+   if(!botStatus.regexTip.broadcasterRules){status('Broadcaster rules off · nothing sent');return}
+   status('Saving rule');
+   window.postMessage({source:'tip-bot-page',type:'rule:add',payload:{phrase:definition.phrase,tokens:definition.tokens,from:broadcasterUsername}},'*');
+   return;
+  }
+  const regexTip=!!own||(!randomTip&&!/^[1-9]\d*$/.test(value));
   // Guess game: while it is on, a number PM is a guess, not a number tip (as in 1.2.0).
   // Unlike 1.2.0, guess-game tips stay within the limits and need confirmation.
   const guessMode=!randomTip&&!regexTip&&botStatus.guessGame?.enabled===true;
@@ -1469,48 +1569,112 @@ export default defineContentScript({
     guessAmount=guess;guessLabel='Guess game: 3rd guess';
    }
   }
-  function firstRule(){if(!botStatus.regexTip?.enabled)return null;for(const rule of botStatus.regexTip.rules||[]){if(!rule.enabled||!rule.pattern||!Number.isSafeInteger(rule.perMatch)||rule.perMatch<1)continue;try{let count=0;for(const match of value.matchAll(new RegExp(rule.pattern,rule.ignoreCase?'gi':'g')))if(match[0].length)count++;if(count)return {rule,count}}catch{}}return null}
-  const matched=regexTip?firstRule():null;
-  const enabled=()=>guessMode?botStatus.guessGame?.enabled===true:regexTip?!!matched&&JSON.stringify(firstRule())===JSON.stringify(matched):randomTip?botStatus.random?.enabled===true:botStatus.numberTipEnabled;
-  if(!enabled()){status(regexTip?'PM seen · no enabled regex match':randomTip?'Random tips off':'Number tips off');return}
+  const matched=regexTip?firstRule(value,!!own):null;
+  const enabled=()=>guessMode?botStatus.guessGame?.enabled===true:regexTip?!!matched&&JSON.stringify(firstRule(value,!!own))===JSON.stringify(matched):randomTip?botStatus.random?.enabled===true:botStatus.numberTipEnabled;
+  if(!enabled()){status(regexTip?'PM seen · no enabled phrase match':randomTip?'Random tips off':'Number tips off');return}
+  if(regexTip){
+   const now=Date.now();phraseTimes=phraseTimes.filter(at=>now-at<PHRASE_WINDOW);
+   if(now<phrasePauseUntil){status('Phrase pause after a tip · nothing sent');return}
+   if(phraseTimes.length>=PHRASE_MAX){status('3 phrase tips in 2 minutes · nothing sent');return}
+  }
   let amount=Number(value), label=randomTip?'Random tip':'Number tip';
   if(guessMode){amount=guessAmount;label=guessLabel}
-  if(regexTip){amount=matched.count*matched.rule.perMatch;label='Regex tip ('+matched.count+' × '+matched.rule.perMatch+')'}
+  if(regexTip){amount=matched.count*matched.rule.perMatch;label='Phrase tip ('+matched.count+' × '+matched.rule.perMatch+')'}
   if(randomTip){
    const {min,max}=botStatus.random;
    if(!Number.isSafeInteger(min)||!Number.isSafeInteger(max)||min<1||max<min){status('Check random tip range');return}
    amount=min+Math.floor(Math.random()*(max-min+1));
   }
-  const allowed=()=>settingsReady&&!settingsError&&enabled()&&Number.isSafeInteger(amount)&&(!randomTip||(amount>=botStatus.random.min&&amount<=botStatus.random.max))&&isWithinLimit(amount)&&isWithinMaxTip(amount)&&isWithinRate(amount);
+  const allowed=()=>!botStatus.stopped&&settingsReady&&!settingsError&&enabled()&&Number.isSafeInteger(amount)&&(!randomTip||(amount>=botStatus.random.min&&amount<=botStatus.random.max))&&isWithinLimit(amount)&&isWithinMaxTip(amount)&&isWithinRate(amount);
   if(!allowed()){status('Tip outside limits · nothing sent');return}
-  if(botStatus.confirmTips!==false&&!confirm(label+' requested by PM. Check that the message is new.\nSend '+amount+' tokens to '+broadcasterUsername+'?')){status('Cancelled · listening');return}
-  if(active()!==list||!row.isConnected||body.innerText.trim().replace(/\u00a0/g," ")!==value||!allowed()){status('PM or settings changed · nothing sent');return}
+  if(botStatus.confirmTips!==false&&!confirm(label+(own?' because your message contains "'+matched.rule.phrase+'".':' requested by PM. Check that the message is new.')+'\nSend '+amount+' tokens to '+broadcasterUsername+'?')){status('Cancelled · listening');return}
+  if(!here()||(!open&&!row.isConnected)||(!own&&body.innerText.trim().replace(/\u00a0/g," ")!==value)||!allowed()){status('Page or settings changed · nothing sent');return}
   if(typeof window.$?.post!=='function'||typeof window.$?.cookie!=='function'||!$.cookie('csrftoken')){status('Tip service unavailable · nothing sent');return}
   busy=true;status('Submitting');
+  const pausePhrases=()=>{if(regexTip)phrasePauseUntil=Date.now()+PHRASE_PAUSE};pausePhrases();if(regexTip)phraseTimes.push(Date.now());
   try{
    tip(broadcasterUsername,amount).done(result=>{
     if(result?.success===false||result?.error){status('Tip rejected');return}
     botStatus.currentlyTipped+=amount;recordTip(amount);dispatchState();status('Submitted · check balance')
-   }).fail(()=>status('Check balance before retrying')).always(()=>busy=false)
-  }catch{busy=false;status('Check balance before retrying')}
+   }).fail(()=>{inbox.clear();status('Check balance before retrying')}).always(()=>{busy=false;pausePhrases()})
+  }catch{busy=false;inbox.clear();status('Check balance before retrying')}
  }
+ const inbox=pmInbox({
+  read(row){
+   if(!row.isConnected||!list?.contains(row)||seen.has(row)||row.querySelector('.message-row-notice,.outgoing,[data-own="true"],[data-testid="sent-message"]'))return false;
+   if(!row.offsetHeight)return null;
+   return row.querySelector('[data-testid="received-message"] [data-testid="message-contents"]')?.innerText.trim()||null;
+  },
+  deliver:row=>candidate(row),
+  blocked:()=>!list||active()!==list||botStatus.stopped||!settingsReady||settingsError,
+  busy:()=>busy,
+  report:message=>{loading=!inbox.ready();status(message)}
+ });
+ function rowsNow(){return [...list.querySelectorAll('.message-row')]}
+ const pmScope=()=>list?.closest('.PmMessagingTabContents')||list;
+ function scroller(rows){
+  const scope=pmScope();
+  for(let el=rows.at(-1)?.parentElement;el&&scope?.contains(el);el=el.parentElement)
+   if(el.scrollHeight>el.clientHeight&&/^(auto|scroll)$/.test(getComputedStyle(el).overflowY))return el;
+  return null;
+ }
+ // Within a row or two of the newest message. Some chat lists run bottom-up, where the bottom is 0.
+ function atBottom(rows){
+  const el=scroller(rows);if(!el)return true;
+  const bottomUp=el.scrollTop<0||getComputedStyle(el).flexDirection==='column-reverse';
+  return (bottomUp?-el.scrollTop:el.scrollHeight-el.scrollTop-el.clientHeight)<=80;
+ }
+ // Only the user scrolling up means "reading history". The site also scrolls, to show each new message.
+ let scrolled=false, userScrollAt=0, dragging=false;
+ function userScroll(event){
+  if(event.type==='pointerup'||event.type==='pointercancel'){if(dragging){dragging=false;userScrollAt=Date.now()}return}
+  if(!list||!pmScope().contains(event.target))return;
+  if(event.type==='keydown'&&(!['PageUp','Home','ArrowUp'].includes(event.key)||event.target.closest?.('textarea,input,[contenteditable]')))return;
+  if(event.type==='pointerdown'){if(!scroller(rowsNow())?.contains(event.target))return;dragging=true}
+  userScrollAt=Date.now();
+ }
+ for(const type of ['wheel','touchmove','keydown','pointerdown','pointerup','pointercancel'])document.addEventListener(type,userScroll,{capture:true,passive:true});
+ function checkScroll(){
+  if(list&&(dragging||Date.now()-userScrollAt<2000)&&!atBottom(rowsNow())){scrolled=true;inbox.clear();forget();status('Reading history · scroll to the newest PM to resume')}
+ }
+ let scrollScope=null;
  function refresh(){
   const next=active();
   if(list===next)return;
-  observer?.disconnect();list=next;botStatus.initialized=!!list;
+  scrollScope?.removeEventListener('scroll',checkScroll,true);
+  observer?.disconnect();forget();list=next;botStatus.initialized=!!list;
+  const baseline=list?rowsNow():[];
+  scrolled=!!list&&!atBottom(baseline);inbox.reset(baseline);
   if(!list){status('Open room PM');return}
-  readyAt=Date.now()+1800;
-  list.querySelectorAll('.message-row').forEach(row=>seen.add(row));
-  status('Loading PM');
+  loading=true;status('Loading PM · waiting for live messages');
   const current=list;
-  setTimeout(()=>{if(current===list)status('Listening · PM numbers, tip random, regex, guess game')},1850);
+  scrollScope=pmScope();scrollScope.addEventListener('scroll',checkScroll,true);
   observer=new MutationObserver(records=>{
-   const rows=list.querySelectorAll('.message-row'),last=rows[rows.length-1];
-   if(last&&records.some(rec=>[...rec.addedNodes].some(node=>node===last||node.contains(last)||last.contains(node))))candidate(last)
+   if(current!==list||active()!==current)return;
+   const rows=rowsNow(),last=rows.at(-1);
+   if(scrolled){inbox.reset(rows);scrolled=!atBottom(rows);loading=true;status('PM history · waiting for live messages');return}
+   inbox.scan(rows);
+   if(last&&inbox.ready()&&sentRow(last,records)){const {text}=typed;forget();candidate(last,text)}
   });
-  observer.observe(list,{childList:true,subtree:true})
+  observer.observe(list,{childList:true,subtree:true,characterData:true})
  }
- refresh();setInterval(()=>{refresh();status()},400);document.addEventListener('visibilitychange',refresh)
+ window.addEventListener('message',event=>{
+  if(event.source===window&&event.data?.source==='tip-bot-ui'&&['tips:stopped','settings:update','settings:hydrate','settings:error'].includes(event.data.type)){
+   inbox.clear();forget();
+  }
+ });
+ refresh();setInterval(()=>{
+  refresh();status();
+  if(!list)return;
+  if(scrolled){
+   const rows=rowsNow();
+   if(atBottom(rows)){scrolled=false;inbox.reset(rows);loading=true;status('Loading PM · waiting for live messages')}
+   return;
+  }
+  if(loading&&inbox.ready()){loading=false;status('Listening · PM numbers, tip random, phrases, guess game')}
+  inbox.drain();
+ },120);
+ document.addEventListener('visibilitychange',refresh);
         })();
     }
 });

@@ -8,9 +8,19 @@ const emptySettings = {
   rateLimit: 0,
   random: { enabled: false, min: 1, max: 100 },
   guessGame: { enabled: false, target: 0, guesses: 0 },
-  regexTip: { enabled: false, pattern: '', perMatch: 1, rules: [] },
+  regexTip: { enabled: false, broadcasterRules: false, publicChat: false, pattern: '', perMatch: 1, rules: [] },
   buy: { enabled: false, limit: 0, minPackage: -1, maxPackage: -1 },
 };
+
+const BROADCASTER_RULES_WARNING = `CAUTION: this lets the broadcaster put a price on words you type.
+
+If they PM "hello equals 5", every "hello" you send, by PM (or in public chat, if you switch that on), asks for a 5-token tip. They choose the words and the amounts, and can change the amounts at any time.
+
+Only your spending limits and "Confirm before tipping" stand in the way. With confirmations off, tips go out without asking, up to your limits. Tipped tokens can't be got back.
+
+Don't be stupid: set low limits, keep confirmations on, check the phrase list before you type, and never risk more than you can afford to lose.
+
+Let the broadcaster add phrases?`;
 
 function send(type, payload = undefined, extra = {}) {
   window.postMessage({ source: 'tip-bot-ui', type, payload, ...extra }, '*');
@@ -25,6 +35,7 @@ function normalizeStatus(status) {
   return {
     settingsReady: !!status?.settingsReady,
     settingsError: !!status?.settingsError,
+    stopped: !!status?.stopped,
     settings: {
       ...emptySettings,
       ...settings,
@@ -62,6 +73,8 @@ function toDraft(settings) {
     },
     regexTip: {
       enabled: !!settings.regexTip.enabled,
+      broadcasterRules: !!settings.regexTip.broadcasterRules,
+      publicChat: !!settings.regexTip.publicChat,
       pattern: '',
       perMatch: 1,
       rules: (settings.regexTip.rules || []).map(rule => ({ ...rule, perMatch: asField(rule.perMatch) })),
@@ -75,7 +88,7 @@ function toDraft(settings) {
   };
 }
 
-function Field({ label, value, onChange, width = 'w-20' }) {
+function Field({ label, value, onChange, width = 'w-24' }) {
   return (
     <label className="flex items-center justify-between gap-3 text-slate-300">
       <span>{label}</span>
@@ -98,13 +111,25 @@ function Toggle({ label, checked, onChange }) {
       <button
         type="button"
         onClick={() => onChange(!checked)}
-        className={`relative h-6 w-11 rounded-full transition ${checked ? 'bg-cyan-400' : 'bg-slate-700'}`}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition ${checked ? 'bg-cyan-400' : 'bg-slate-700'}`}
       >
         <span
           className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition ${checked ? 'left-6' : 'left-1'}`}
         />
       </button>
     </label>
+  );
+}
+
+function PauseButton({ stopped, onClick, className = '' }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-xl border-2 px-5 py-3 text-xl font-bold ${stopped ? 'border-red-600 bg-white text-red-700 hover:bg-red-50' : 'border-white bg-red-600 text-white hover:bg-red-700'} ${className}`}
+    >
+      {stopped ? '▶ Paused · Resume' : '❚❚ Pause tipping'}
+    </button>
   );
 }
 
@@ -125,7 +150,7 @@ export default function TipBotPanel() {
   const [draft, setDraft] = useState(() => toDraft(emptySettings));
   const [dirty, setDirty] = useState(false);
   const [open, setOpen] = useState(true);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true); // Every page starts minimized.
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -138,6 +163,18 @@ export default function TipBotPanel() {
       const nextStatus = normalizeStatus(event.data.payload);
       setStatus(nextStatus);
       if (!dirty) setDraft(toDraft(nextStatus.settings));
+    }
+
+    // A broadcaster added a rule while the panel has unsaved edits: put it in the draft too,
+    // so saving those edits doesn't drop it.
+    function onRuleAdded(event) {
+      if (!dirty || event.source !== window || event.data?.source !== 'tip-bot-ui' || event.data.type !== 'rule:added') return;
+      const { rule } = event.data.payload;
+      revision.current++;
+      setDraft((d) => {
+        try { return { ...d, regexTip: { ...d.regexTip, rules: globalThis.tipBotSettingsStore.mergeRule(d.regexTip.rules, rule) } }; }
+        catch { return d; }
+      });
     }
 
     function onKeyDown(event) {
@@ -168,12 +205,14 @@ export default function TipBotPanel() {
 
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('message', onMessage);
+    window.addEventListener('message', onRuleAdded);
     window.addEventListener('tip-bot-ui:toggle', onToggle);
     send('state:request');
 
     return () => {
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('message', onMessage);
+      window.removeEventListener('message', onRuleAdded);
       window.removeEventListener('tip-bot-ui:toggle', onToggle);
     };
   }, [dirty]);
@@ -204,6 +243,12 @@ export default function TipBotPanel() {
     }
   }
 
+  // Pausing takes one click. Resuming asks first, so a panicked double-click can't undo it.
+  function toggleStopped() {
+    if (status.stopped && !window.confirm('Resume tipping? Check your spending limits first: they are what protects your tokens, not the pause button.')) return;
+    globalThis.tipBotSettingsStore.setStopped(!status.stopped).catch((error) => setSaveError(String(error.message || error)));
+  }
+
   useEffect(() => {
     if (!dirty || !status.settingsReady || saving || saveError) return;
     const timer = setTimeout(() => {
@@ -227,25 +272,33 @@ export default function TipBotPanel() {
 
   if (!open) return null;
 
+  if (collapsed) {
+    return (
+      <div className="tip-bot-root fixed right-5 top-20 z-[2147483647] flex gap-2">
+        <button type="button" aria-expanded="false" className="rounded-xl border-2 border-slate-950 bg-white px-5 py-3 text-xl font-bold text-slate-950 shadow-lg shadow-black/50 hover:bg-slate-200" onClick={() => setCollapsed(false)}>
+          ⚙ TipBot settings
+        </button>
+        <PauseButton stopped={status.stopped} onClick={toggleStopped} className="shadow-lg shadow-black/50" />
+      </div>
+    );
+  }
+
   return (
-    <div className="tip-bot-root fixed right-5 top-20 z-[2147483647] w-[360px] overflow-hidden rounded-3xl border border-white/10 bg-slate-950/95 text-sm text-slate-100 shadow-2xl shadow-black/50 backdrop-blur-xl">
-      <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.04] px-4 py-3">
-        <div>
-          <div className="text-base font-semibold tracking-tight">Tip Bot</div>
-          <div className="text-xs text-slate-400">1.2.12 · Saved regex rules</div>
-        </div>
-        <div className="flex gap-2">
-          <button className="rounded-lg bg-white/10 px-2 py-1 text-slate-300 hover:bg-white/15" onClick={() => setCollapsed((value) => !value)}>
-            {collapsed ? '+' : '−'}
-          </button>
-          <button className="rounded-lg bg-white/10 px-2 py-1 text-slate-300 hover:bg-white/15" onClick={() => setOpen(false)}>
-            ×
+    <div className="tip-bot-root fixed right-5 top-20 z-[2147483647] w-[460px] max-w-[calc(100vw-40px)] overflow-hidden rounded-3xl border border-white/10 bg-slate-950/95 text-sm text-slate-100 shadow-2xl shadow-black/50 backdrop-blur-xl">
+      <div className="space-y-3 border-b border-white/10 bg-white/[0.04] px-4 py-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-base font-semibold tracking-tight">Tip Bot</div>
+            <div className="text-xs text-slate-400">1.2.13 · Saved phrase rules</div>
+          </div>
+          <button type="button" aria-expanded="true" className="rounded-xl bg-white px-5 py-3 text-xl font-bold text-slate-950 hover:bg-slate-200" onClick={() => setCollapsed(true)}>
+            Minimize
           </button>
         </div>
+        <PauseButton stopped={status.stopped} onClick={toggleStopped} className="w-full" />
       </div>
 
-      {!collapsed && (
-        <div className="max-h-[calc(100vh-120px)] space-y-5 overflow-y-auto p-4">
+        <div className="max-h-[calc(100vh-270px)] space-y-5 overflow-y-auto p-4">
           <div className="rounded-2xl border border-cyan-400/20 bg-cyan-400/10 p-3 text-xs text-cyan-100">{statusLine}</div>
 
           {(saveError || status.settingsError) && <p className="text-xs text-rose-300">{saveError || 'Settings unavailable; tipping blocked. Reload the page.'}</p>}
@@ -271,25 +324,31 @@ export default function TipBotPanel() {
           <Section title="Random tips">
             <Toggle label="Random" checked={draft.random.enabled} onChange={(value) => update((d) => ({ ...d, random: { ...d.random, enabled: value } }))} />
             <div className="grid grid-cols-2 gap-2">
-              <Field label="Min" value={draft.random.min} width="w-16" onChange={(value) => update((d) => ({ ...d, random: { ...d.random, min: value } }))} />
-              <Field label="Max" value={draft.random.max} width="w-16" onChange={(value) => update((d) => ({ ...d, random: { ...d.random, max: value } }))} />
+              <Field label="Min" value={draft.random.min} width="w-20" onChange={(value) => update((d) => ({ ...d, random: { ...d.random, min: value } }))} />
+              <Field label="Max" value={draft.random.max} width="w-20" onChange={(value) => update((d) => ({ ...d, random: { ...d.random, max: value } }))} />
             </div>
           </Section>
 
-          <Section title="Regular expressions">
-            <Toggle label="Regex tipping" checked={draft.regexTip.enabled} onChange={enabled => update(d => ({...d, regexTip:{...d.regexTip, enabled}}))} />
-            <p className="tb-rule-hint">Private messages only. First matching enabled rule wins.</p>
+          <Section title="Phrases">
+            <Toggle label="Phrase tips" checked={draft.regexTip.enabled} onChange={enabled => update(d => ({...d, regexTip:{...d.regexTip, enabled}}))} />
+            <p className="tb-rule-hint">Your phrases tip when the broadcaster PMs them. Phrases from a broadcaster tip when you say them. Whole words only. First matching enabled rule wins.</p>
+            <Toggle label="Broadcaster can add phrases" checked={draft.regexTip.broadcasterRules} onChange={broadcasterRules => {
+              if (!status.settingsReady || (broadcasterRules && !window.confirm(BROADCASTER_RULES_WARNING))) return;
+              update(d => ({...d, regexTip:{...d.regexTip, broadcasterRules}}));
+            }} />
+            <p className="tb-rule-hint">A PM like “good boy = 20” or “good boy equals 20” adds the phrase at 20 tokens. It tips when you say “good boy” by PM in that broadcaster’s room. Requires Phrase tips. Prices must be positive whole numbers within all three limits. If all are unlimited, the maximum price is 100 tokens.</p>
+            <Toggle label="Broadcaster’s phrases: also tip when I say them in public chat" checked={draft.regexTip.publicChat} onChange={publicChat => update(d => ({...d, regexTip:{...d.regexTip, publicChat}}))} />
             {draft.regexTip.rules.map((rule, index) => {
               const changeRule = patch => update(d => ({...d, regexTip:{...d.regexTip, rules:d.regexTip.rules.map((r,j) => j === index ? {...r,...patch} : r)}}));
               return <div className="tb-rule" key={index}>
-                <div className="tb-rule-head"><strong>Rule {index+1}</strong><button type="button" className="tb-remove" aria-label={`Remove rule ${index+1}`} onClick={() => update(d => ({...d,regexTip:{...d.regexTip,rules:d.regexTip.rules.filter((_,j) => j !== index)}}))}>Remove</button></div>
+                <div className="tb-rule-head"><strong>Rule {index+1}{rule.from ? ` · from ${rule.from}` : ''}</strong><button type="button" className="tb-remove" aria-label={`Remove rule ${index+1}`} onClick={() => update(d => ({...d,regexTip:{...d.regexTip,rules:d.regexTip.rules.filter((_,j) => j !== index)}}))}>Remove</button></div>
                 <Toggle label="Enabled" checked={rule.enabled} onChange={enabled => changeRule({enabled})} />
-                <label className="tb-field">Pattern<input value={rule.pattern} onChange={e => changeRule({pattern:e.target.value})} placeholder="Enter a regular expression" spellCheck={false} autoComplete="off" /></label>
+                <label className="tb-field">Phrase<input value={rule.phrase} onChange={e => changeRule({phrase:e.target.value})} placeholder="Such as good boy" spellCheck={false} autoComplete="off" /></label>
                 <Field label="Tokens / match" value={rule.perMatch} onChange={perMatch => changeRule({perMatch})} />
-                <Toggle label="Ignore case" checked={rule.ignoreCase} onChange={ignoreCase => changeRule({ignoreCase})} />
+                <Toggle label="Match case" checked={!rule.ignoreCase} onChange={matchCase => changeRule({ignoreCase:!matchCase})} />
               </div>;
             })}
-            <button type="button" className="tb-add" onClick={() => update(d => ({...d, regexTip:{...d.regexTip,rules:[...d.regexTip.rules,{pattern:'',perMatch:'1',enabled:false,ignoreCase:true}]}}))}>+ Add regular expression</button>
+            <button type="button" className="tb-add" onClick={() => update(d => ({...d, regexTip:{...d.regexTip,rules:[...d.regexTip.rules,{phrase:'',perMatch:'1',enabled:false,ignoreCase:true}]}}))}>+ Add phrase</button>
           </Section>
 
           <Section title="Buying">
@@ -322,7 +381,7 @@ export default function TipBotPanel() {
             </div>
           </Section>
 
-          <div className="sticky bottom-0 grid grid-cols-2 gap-2 bg-slate-950/95 pt-2">
+          <div className="sticky -bottom-4 -mb-4 grid bg-slate-950 pt-2 pb-4">
             <button
               className="rounded-2xl bg-cyan-400 px-4 py-3 font-semibold text-slate-950 shadow-lg shadow-cyan-950/40 hover:bg-cyan-300 disabled:opacity-60"
               disabled={!status.settingsReady || saving || !dirty}
@@ -330,12 +389,8 @@ export default function TipBotPanel() {
             >
               {!status.settingsReady ? 'Loading…' : saving ? 'Saving…' : saveError ? 'Retry save' : dirty ? 'Save now' : saved ? 'Saved ✓' : 'Settings saved'}
             </button>
-            <button className="rounded-2xl bg-rose-500 px-4 py-3 font-semibold text-white hover:bg-rose-400" onClick={() => send('repeat:stop')}>
-              Stop repeat
-            </button>
           </div>
         </div>
-      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 # Chaturbate Tip Bot
 
 A Chrome extension that tips a broadcaster from your account when they send
-you a private message (PM), within spending limits you set. Version 1.2.12 is a
+you a private message (PM), within spending limits you set. Version 1.2.13 is a
 preview.
 
 > **TipBot sends real tips with real tokens.** Start with small limits, and
@@ -29,7 +29,7 @@ These steps are for Google Chrome on a computer. This is a preview release:
 it spends real tokens, so read step 7 before you use it.
 
 1. Go to this project's **Releases** page on GitHub and download
-   **`TipBot-1.2.12.zip`** (or the newest `TipBot-…zip`) under **Assets**.
+   **`TipBot-1.2.13.zip`** (or the newest `TipBot-…zip`) under **Assets**.
 2. Unzip it. You get a **TipBot** folder with two things inside: **START
    HERE.html**, a step-by-step guide you can open in any browser, and the
    **TipBot extension** folder. Move the **TipBot** folder somewhere you
@@ -41,8 +41,9 @@ it spends real tokens, so read step 7 before you use it.
    **TipBot extension** folder inside it (don't open it), and confirm.
 6. Optional: click the puzzle-piece icon in Chrome's toolbar and pin
    **TipBot PM Preview** so its button is always visible. The button shows and
-   hides the panel.
-7. Open a broadcaster's page. The TipBot panel appears. **All limits start at
+   hides TipBot's buttons and panel.
+7. Open a broadcaster's page. Two TipBot buttons appear; click **TipBot settings** to
+   open the panel. **All limits start at
    0, which blocks every tip.** Set the limits you are willing to spend before
    anything will tip. `-1` means unlimited; avoid it unless you are sure.
    Limits count per page visit: reloading the page starts the count again.
@@ -63,17 +64,31 @@ extensions installed this way rather than from the Chrome Web Store.
 
 TipBot only reacts to **private messages from the broadcaster** whose room you
 have open, while that PM conversation is open and the tab is in front. It
-ignores public chat and messages you send yourself.
+ignores what others say in public chat. The one exception is a phrase the
+broadcaster has priced: that tips when **you** say it by PM, or in public
+chat too if you switch that on.
 
 | Panel switch | Broadcaster PMs you | TipBot |
 |---|---|---|
 | **Number tips** | a number on its own, like `10` | tips that amount |
 | **Random** (Min, Max) | `tip random` | tips a random amount from Min to Max |
 | **Guess game** (Target) | a number on its own | treats it as a guess (see below) |
-| **Regex tipping** (rules) | a message matching one of your rules | tips the rule's amount for each match |
+| **Phrase tips** (rules) | a message containing one of your phrases | tips the rule's amount each time it appears |
+| **Broadcaster can add phrases** | `good boy = 20` or `good boy equals 20` | saves the phrase; tips 20 when **you** say "good boy" |
 
 Every tip is checked against your spending limits first, and asks you to
 confirm while **Confirm before tipping** is on.
+
+### The buttons
+
+Every page starts with the panel minimized to two buttons:
+
+- **⚙ TipBot settings** opens the panel. **Minimize** closes it again.
+- **Pause tipping** stops all tips, replies and new phrases at once, in every
+  open tab, and stays on after a reload. Click **Paused · Resume** and confirm
+  to start again; messages that arrived in between are ignored. **It does not
+  replace your spending limits:** a tip can go out faster than you can click,
+  and a sent tip can't be recalled. Set limits you can afford to reach.
 
 ### The panel
 
@@ -87,12 +102,34 @@ confirm while **Confirm before tipping** is on.
   turning one on turns the other off. Turning the guess game off leaves Number
   tips off until you switch them on.
 - **Random tips** — the range used for `tip random`.
-- **Regular expressions** — your own word or emoji rules. Each rule has a
-  pattern, **Tokens / match**, **Ignore case** and its own **Enabled** switch.
-  Each match in a message counts, so "good boy good boy" counts twice. If a
-  message matches several rules, only the first enabled rule in the list is
-  used. Example: `bad\s*boy` with Ignore case matches any message containing
-  "bad boy".
+- **Phrases** — your own word or emoji rules for the broadcaster's PMs. Each rule has a **Phrase**,
+  **Tokens / match**, **Match case** and its own **Enabled** switch. A rule
+  matches when its phrase appears anywhere in a message as whole words: `hi`
+  matches "oh hi!" but not "this". With **Match case** on, capital letters
+  must match too; it is off for new rules. Each appearance
+  counts, so "good boy good boy" counts twice. If a message matches several
+  rules, only the first enabled rule in the list is used. Regular expressions
+  from older versions become phrases if they are simple; any others are
+  switched off until you retype them as a phrase. After any phrase tip, all
+  phrases pause for 5 seconds, and at most three phrase tips go out in any two
+  minutes, whoever said them. This stops an automatic "thanks, good boy" from
+  setting off tip after tip. Phrases said in between are ignored, not saved up.
+- **Broadcaster can add phrases** (off by default, and needs **Phrase tips**
+  on) — lets the broadcaster put a price on words you type. If they PM
+  `good boy = 20` or `good boy equals 20`, each "good boy" in a PM you send them asks for a
+  20-token tip, within your spending limits and confirmation. Turning it on
+  shows a warning you must accept. Sending the same phrase with a new number
+  changes the amount. New prices must be positive whole numbers within all three
+  spending limits. If all three are unlimited, the maximum price is 100 tokens.
+  Invalid prices leave the previous rule unchanged. These phrases are marked "from" the broadcaster, work
+  only in their room, and are saved until you remove them, even if you turn
+  this switch off. They tip when you say them, not when anyone else
+  does. Each message you send tips once at most, and TipBot's own replies and
+  tip announcements never count, so a tip can't set off another.
+  **Match case** starts off. Each broadcaster can add up to 50.
+- **Broadcaster's phrases: also tip when I say them in public chat** (off by
+  default) — covers only phrases the broadcaster added, in their own room.
+  Phrases you added yourself never tip when you say them.
 - **Spending** — shows what your account has tipped today, over 14 days and in
   total, read from Chaturbate's token history (all tips, not just TipBot's;
   token purchases are left out). **Refresh** fetches only transactions since
@@ -100,7 +137,7 @@ confirm while **Confirm before tipping** is on.
   again; use it if the figures look wrong. Neither button tips or spends.
   These figures are separate from **Limit per page**, which counts only
   TipBot's tips on the current page.
-- **Buying** and **Stop repeat** do nothing in this version.
+- **Buying** does nothing in this version.
 
 Settings save automatically after each change and are kept between visits.
 Typing `update limits` in a chat box and pressing Enter opens the panel at the
@@ -131,7 +168,7 @@ send by hand. The guess count resets when you reload the page.
 ### Status box
 
 The box in the bottom-left corner of the page shows what TipBot is doing:
-**Listening** when it's ready, **Tip outside limits · nothing sent** when a
+**Listening** when it's ready, **PAUSED** while tipping is paused, **Tip outside limits · nothing sent** when a
 limit stopped a tip, **Submitted · check balance** after a tip, and
 **Settings error · blocked** if settings couldn't load (reload the page). It
 turns orange-red while confirmations are off.
@@ -142,7 +179,7 @@ turns orange-red while confirmations are off.
   you have open. They are not limits for your whole account, and reloading
   the page resets them.
 - TipBot pauses if you switch tabs or minimise Chrome.
-- To pause TipBot, switch it off in `chrome://extensions`.
+- To pause TipBot, click **Pause tipping**.
 
 ## Not active in this version
 
@@ -176,14 +213,17 @@ buying is off. The code remains in the source but is not started.
   bridge.
 - `src/components/settings-store.js` — settings in extension storage:
   validation, migration, verified writes.
+- `src/components/phrase-match.js` — finds a rule's phrase in a message and reads
+  "phrase = price" messages.
+- `src/components/pm-inbox.js` — picks out new PMs and never replays old ones.
 - `src/entrypoints/tipbot.css` — Tailwind import and panel styles.
-- `tests/settings-store.test.js` — offline tests for the settings store.
+- `tests/` — offline tests for the settings store, phrases and PM reading.
 
 ### Build and test
 
 ```sh
 npm install
-npm test             # offline settings-store tests
+npm test             # offline tests
 npm run build        # Chrome build in .output/chrome-mv3
 npm run dev          # opens Chrome with the extension loaded
 ```
