@@ -143,8 +143,9 @@ export default defineContentScript({
             return `${phrases[index % phrases.length](guess)} · ${left === 1 ? 'Last guess!' : left + ' guesses left'}`;
         }
 
-        // Closing message after the third guess (not used for an exact guess).
+        // Closing message after an exact guess or the third guess. It never promises a tip: the user may still decline it.
         function guessFinal(direction, guess) {
+            if (direction === 'exact') return `🎉 ${guess} is exactly right! You got it!`;
             return direction === 'lower'
                 ? `⬇️ ${guess} is too high · No tip this time · Guess another number to play again`
                 : `⬆️ ${guess} is too low · Game over · Guess another number to play again`;
@@ -1413,10 +1414,11 @@ export default defineContentScript({
  const badge=document.createElement('div');
  badge.style.cssText='position:fixed;bottom:12px;left:12px;background:#102b40;color:white;padding:8px 14px;border-radius:8px;font:16px system-ui;z-index:2147483646;pointer-events:none';
  // Tip requests wait here as cards, so the page (and the user's typing) never freezes on a pop-up.
+ // Top right, under the TipBot buttons: lower down they could cover the chat box.
  const tray=document.createElement('div');
- tray.style.cssText='position:fixed;bottom:72px;left:12px;width:320px;max-width:calc(100vw - 24px);z-index:2147483647;display:flex;flex-direction:column;gap:8px';
+ tray.style.cssText='position:fixed;top:128px;right:20px;width:320px;max-width:calc(100vw - 40px);z-index:2147483647;display:flex;flex-direction:column;gap:8px';
  document.body.append(tray,badge);
- let lastStatus='Open room PM';function status(msg=lastStatus){lastStatus=msg;const label='TipBot 1.2.17 · '+(settingsError?'Settings error · blocked':!settingsReady?'Loading settings · blocked':botStatus.stopped?'PAUSED · no tips':msg)+' · '+(botStatus.confirmTips===false?'Confirmations off':'Confirmations on');if(badge.textContent!==label)badge.textContent=label}
+ let lastStatus='Open room PM';function status(msg=lastStatus){lastStatus=msg;const label='TipBot 1.2.19 · '+(settingsError?'Settings error · blocked':!settingsReady?'Loading settings · blocked':botStatus.stopped?'PAUSED · no tips':msg)+' · '+(botStatus.confirmTips===false?'Confirmations off':'Confirmations on');if(badge.textContent!==label)badge.textContent=label}
  botStatus.showMode=()=>{badge.style.background=botStatus.stopped?'#b00020':botStatus.confirmTips===false?'#992809':'#102b40';status()};
  botStatus.showStatus=status;
  const seen=new WeakSet();
@@ -1450,11 +1452,12 @@ export default defineContentScript({
  const TYPING_PAUSE=1500;
  let hint=null, unsentHint='', lastInput=0;
  for(const type of ['keydown','pointerdown'])document.addEventListener(type,event=>{if(event.isTrusted)lastInput=Date.now()},{capture:true,passive:true});
- function sendPmHint(text,n){hint={text,n,target:botStatus.guessGame.target,told:false};flushHint()}
+ // An outcome (final) is still true after the game changes; a hint for guess 1 or 2 isn't.
+ function sendPmHint(text,n,final=false){hint={text,n,final,target:botStatus.guessGame.target,told:false};flushHint()}
  function flushHint(){
   if(!hint)return;
   const game=botStatus.guessGame;
-  if(botStatus.stopped||!game?.enabled||game.target!==hint.target){hint=null;return}
+  if(botStatus.stopped||(!hint.final&&(!game?.enabled||game.target!==hint.target))){hint=null;return}
   if(!list||active()!==list)return;
   const target=pmField(), draft=target&&(target.field.isContentEditable?target.field.textContent:target.field.value)?.trim();
   // Text TipBot itself typed but couldn't send isn't the user's draft.
@@ -1505,13 +1508,52 @@ export default defineContentScript({
  // Asks before a tip without blocking the page. Only a real click on Send tips; keys typed elsewhere can't.
  const CARDS_MAX=3;let cards=[];
  function closeCards(){cards.forEach(card=>card.remove());cards=[]}
+ // A white card in the tray. Its buttons take only real clicks, and not one already under way when it appeared.
+ function makeCard(label,title,detail){
+  const shown=Date.now(), card=document.createElement('div');
+  card.setAttribute('role','group');card.setAttribute('aria-label',label);
+  card.style.cssText='background:#fff;color:#111;border:3px solid #f5a623;border-radius:10px;padding:12px;font:15px/1.4 system-ui;text-align:left;box-shadow:0 6px 24px rgba(0,0,0,.5)';
+  const line=(text,css)=>{const el=document.createElement('div');el.textContent=text;el.style.cssText=css+';overflow-wrap:anywhere';card.append(el);return el};
+  line(title,'font-weight:700;font-size:17px');const note=line(detail,'margin:4px 0 10px');
+  const button=(text,css,act)=>{
+   const el=document.createElement('button');el.type='button';el.textContent=text;
+   el.style.cssText='font:600 15px system-ui;padding:7px 16px;margin-right:8px;border:0;border-radius:7px;cursor:pointer;'+css;
+   el.onmousedown=event=>event.preventDefault(); // keeps the cursor in the box the user is typing in
+   el.onclick=event=>{if(event.isTrusted&&Date.now()-shown>500)act()};
+   card.append(el);
+  };
+  return {card,note,button};
+ }
+ // After an exact guess: type the next secret number here instead of opening the panel.
+ let targetCard=null;
+ function closeTarget(){targetCard?.card.remove();targetCard=null}
+ function askTarget(){
+  closeTarget();
+  const max=botStatus.maxTip, half=Math.floor(max/2);
+  const made=targetCard=makeCard('Set new target','Set new target',max>1?half+' or lower, so double fits your Max tip':'An exact guess tips double');
+  const {card,note,button}=made, field=document.createElement('input');
+  card.style.order=1; // below any tip request
+  card.style.padding='8px 10px';card.style.alignSelf='flex-end';note.style.margin='0 0 6px';note.style.fontSize='13px';
+  field.type='text';field.inputMode='numeric';field.setAttribute('aria-label','New target number');field.placeholder='Number';field.autocomplete='off';
+  field.style.cssText='box-sizing:border-box;width:84px;margin:0 8px 0 0;padding:5px 8px;border:1px solid #888;border-radius:7px;background:#fff;color:#111;font:15px system-ui';
+  card.append(field);
+  const save=()=>{
+   const target=Number(field.value.trim());
+   if(!/^[0-9]+$/.test(field.value.trim())||!Number.isSafeInteger(target)||target<1){note.textContent='Type a whole number, 1 or higher.';return}
+   window.postMessage({source:'tip-bot-page',type:'guess:target',payload:target},'*');
+  };
+  field.onkeydown=event=>{event.stopPropagation();if(event.isTrusted&&event.key==='Enter'&&!event.isComposing){event.preventDefault();save()}};
+  button('Start','background:#0b7a3b;color:#fff',save);button('Not now','background:#ddd;color:#111',closeTarget);
+  tray.append(card);
+ }
+ window.addEventListener('message',event=>{
+  if(event.source!==window||event.data?.source!=='tip-bot-ui')return;
+  if(event.data.type==='guess:saved'){botStatus.guessGame.target=event.data.payload;resetGuessGame();closeTarget();status('New target set · waiting for a guess');dispatchState()}
+  if(event.data.type==='guess:error'&&targetCard)targetCard.note.textContent='Not saved: '+event.data.payload;
+ });
  function ask(title,detail,send){
   if(cards.length>=CARDS_MAX){status(CARDS_MAX+' tip requests are waiting · new request ignored');return}
-  const shown=Date.now(), card=document.createElement('div');
-  card.setAttribute('role','group');card.setAttribute('aria-label','Tip request');
-  card.style.cssText='background:#fff;color:#111;border:3px solid #f5a623;border-radius:10px;padding:12px;font:15px/1.4 system-ui;text-align:left;box-shadow:0 6px 24px rgba(0,0,0,.5)';
-  const line=(text,css)=>{const el=document.createElement('div');el.textContent=text;el.style.cssText=css;card.append(el)};
-  line(title,'font-weight:700;font-size:17px;overflow-wrap:anywhere');line(detail,'margin:4px 0 10px;overflow-wrap:anywhere');
+  const {card,button}=makeCard('Tip request',title,detail);
   // Same as switching off "Confirm before tipping" in the panel. Used only if this tip is sent; a reload turns asking back on.
   let auto=false;
   const again=document.createElement('label'), tick=document.createElement('input');
@@ -1521,13 +1563,6 @@ export default defineContentScript({
   again.onmousedown=event=>event.preventDefault();
   again.append(tick,"Don't ask again until I reload. Tips within my limits will send automatically.");card.append(again);
   const close=()=>{card.remove();cards=cards.filter(other=>other!==card)};
-  const button=(text,css,act)=>{
-   const el=document.createElement('button');el.type='button';el.textContent=text;
-   el.style.cssText='font:600 15px system-ui;padding:7px 16px;margin-right:8px;border:0;border-radius:7px;cursor:pointer;'+css;
-   el.onmousedown=event=>event.preventDefault(); // keeps the cursor in the box the user is typing in
-   el.onclick=event=>{if(event.isTrusted&&Date.now()-shown>500)act()}; // not a click already under way when it appeared
-   card.append(el);
-  };
   button('Send tip','background:#0b7a3b;color:#fff',()=>{
    const sent=send();if(sent===false)return;
    close();
@@ -1623,7 +1658,8 @@ export default defineContentScript({
    if(guess===target){
     // A found number pays once: clear it (and save that) before limits and confirmation, so repeating it does nothing.
     resetGuessGame();game.target=0;window.postMessage({source:'tip-bot-page',type:'guess:won'},'*');dispatchState();
-    hint=null;guessAmount=guess*2;guessLabel='Guess game: exact guess (double) · number cleared'}
+    sendPmHint(guessFinal('exact',guess),n,true);askTarget();
+    guessAmount=guess*2;guessLabel='Guess game: exact guess (double) · number cleared'}
    else if(n<3){
     const hint=guessHint(guess<target?'up':'lower',guess,n);
     sendPmHint(hint,n);
@@ -1632,7 +1668,7 @@ export default defineContentScript({
    else{
     resetGuessGame();dispatchState();
     // Third guess: always tell the broadcaster how it ended and that a new game has started.
-    sendPmHint(guessFinal(guess>target?'lower':'up',guess),3);
+    sendPmHint(guessFinal(guess>target?'lower':'up',guess),3,true);
     if(guess>target)return; // too high: no tip
     guessAmount=guess;guessLabel='Guess game: 3rd guess';
    }
@@ -1743,6 +1779,8 @@ export default defineContentScript({
  refresh();setInterval(()=>{
   refresh();status();
   if(cards.length&&location.pathname.split('/')[1]!==broadcasterUsername)closeCards();
+  // Already set in the panel, game switched off, or room left: nothing to ask.
+  if(targetCard&&(botStatus.guessGame.target>0||!botStatus.guessGame.enabled||location.pathname.split('/')[1]!==broadcasterUsername))closeTarget();
   if(!list)return;
   if(scrolled){
    const rows=rowsNow();

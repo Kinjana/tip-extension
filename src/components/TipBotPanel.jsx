@@ -289,7 +289,7 @@ export default function TipBotPanel() {
         <div className="flex items-center justify-between">
           <div>
             <div className="text-base font-semibold tracking-tight">Tip Bot</div>
-            <div className="text-xs text-slate-400">1.2.17 · Saved phrase rules</div>
+            <div className="text-xs text-slate-400">1.2.19 · Saved phrase rules</div>
           </div>
           <button type="button" aria-expanded="true" className="rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-slate-200" onClick={() => setCollapsed(true)}>
             Minimize
@@ -307,7 +307,9 @@ export default function TipBotPanel() {
             <Field label="Max tip" value={draft.maxTip} onChange={(value) => update((d) => ({ ...d, maxTip: value }))} />
             <Field label="Limit per page" value={draft.limit} onChange={(value) => update((d) => ({ ...d, limit: value }))} />
             <Field label="Rate / min" value={draft.rateLimit} onChange={(value) => update((d) => ({ ...d, rateLimit: value }))} />
-            <p className="text-xs text-slate-300">0 blocks tips. −1 means unlimited. Reloading resets the counters.</p>
+            <p className="text-xs text-slate-300">Entering <b>0</b> will block all tips.</p>
+            <p className="text-xs text-slate-300">Entering <b>-1</b> will remove that limit, so it’s unlimited.</p>
+            <p className="text-xs text-slate-300">Reloading the page resets the counters.</p>
             <Toggle label="Confirm before tipping (resets on reload)" checked={draft.confirmTips} onChange={value => update(d => ({...d, confirmTips:value}))} />
           </Section>
 

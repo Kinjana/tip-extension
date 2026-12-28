@@ -6,7 +6,7 @@ Read <a href="#before-you-use-it">Before you use it</a> before using it.<br>Star
 </td></tr></table>
 
 A Chrome extension that tips a broadcaster from your account when they send
-you a private message (PM), within spending limits you set. Version 1.2.17 is a
+you a private message (PM), within spending limits you set. Version 1.2.19 is a
 preview.
 
 ## Before you use it
@@ -31,7 +31,7 @@ These steps are for Google Chrome on a computer. This is a preview release:
 it spends real tokens, so read step 7 before you use it.
 
 1. Go to this project's **Releases** page on GitHub and download
-   **`TipBot-1.2.17.zip`** (or the newest `TipBot-…zip`) under **Assets**.
+   **`TipBot-1.2.19.zip`** (or the newest `TipBot-…zip`) under **Assets**.
 2. Unzip it. You get a **TipBot** folder with two things inside: **START
    HERE.html**, a step-by-step guide you can open in any browser, and the
    **TipBot extension** folder. Move the **TipBot** folder somewhere you
@@ -79,8 +79,8 @@ chat too if you switch that on.
 | **Broadcaster can add phrases** | `good boy = 20` | saves the phrase; tips 20 when **you** say "good boy" |
 
 Every tip is checked against your spending limits first, and asks you to
-confirm while **Confirm before tipping** is on. The request appears as a card in
-the bottom-left corner and waits there, so you can keep typing. Up to three can
+confirm while **Confirm before tipping** is on. The request appears as a card on
+the right, under the TipBot buttons, and waits there, so you can keep typing. Up to three can
 wait at once; pausing or leaving the page discards them. Tick
 **Don't ask again until I reload** and click **Send tip** to send that tip and
 turn confirmations off, the same as the switch in the panel. After that, tips
@@ -162,9 +162,11 @@ each number the broadcaster PMs you is a guess, and they get three per game.
 - **Guesses 1 and 2:** TipBot replies in the PM with a hint naming the guess,
   the direction and the guesses left, for example
   "⬆️ 30 is too low, go higher · 2 guesses left". No tip.
-- **An exact guess, at any point:** tips **double** the number, then clears
-  your Target so the same number can't win again. Type a new Target to keep
-  playing.
+- **An exact guess, at any point:** TipBot replies "🎉 20 is exactly right! You got
+  it!", asks to tip **double** the number, then clears
+  your Target so the same number can't win again. A **Set new target** card then
+  appears on the right: type the next number and click
+  **Start**, or set it in the panel.
 - **Guess 3:** at or below your Target, it tips the guessed amount; above it,
   nothing is tipped. Either way TipBot replies with how it ended, for example
   "⬇️ 80 is too high · No tip this time · Guess another number to play again".
@@ -196,7 +198,7 @@ and wait for the status box to say **Listening**.
 - Refreshing sets the **Limit per page** and **Rate / min** counts back to zero
   and turns **Confirm before tipping** back on. Your settings and phrases are
   kept.
-- Look for a tip request waiting in the bottom-left corner. No tip is sent until
+- Look for a tip request waiting on the right side of the page. No tip is sent until
   you click **Send tip**.
 - Still stuck? Read the status box, which usually gives the reason. After an
   update, also click the reload arrow on the TipBot card in
