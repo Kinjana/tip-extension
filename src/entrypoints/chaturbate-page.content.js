@@ -1412,8 +1412,11 @@ export default defineContentScript({
         (function monitor() {
  const badge=document.createElement('div');
  badge.style.cssText='position:fixed;bottom:12px;left:12px;background:#102b40;color:white;padding:8px 14px;border-radius:8px;font:16px system-ui;z-index:2147483646;pointer-events:none';
- document.body.append(badge);
- let lastStatus='Open room PM';function status(msg=lastStatus){lastStatus=msg;const label='TipBot 1.2.15 · '+(settingsError?'Settings error · blocked':!settingsReady?'Loading settings · blocked':botStatus.stopped?'PAUSED · no tips':msg)+' · '+(botStatus.confirmTips===false?'Confirmations off':'Confirmations on');if(badge.textContent!==label)badge.textContent=label}
+ // Tip requests wait here as cards, so the page (and the user's typing) never freezes on a pop-up.
+ const tray=document.createElement('div');
+ tray.style.cssText='position:fixed;bottom:72px;left:12px;width:320px;max-width:calc(100vw - 24px);z-index:2147483647;display:flex;flex-direction:column;gap:8px';
+ document.body.append(tray,badge);
+ let lastStatus='Open room PM';function status(msg=lastStatus){lastStatus=msg;const label='TipBot 1.2.17 · '+(settingsError?'Settings error · blocked':!settingsReady?'Loading settings · blocked':botStatus.stopped?'PAUSED · no tips':msg)+' · '+(botStatus.confirmTips===false?'Confirmations off':'Confirmations on');if(badge.textContent!==label)badge.textContent=label}
  botStatus.showMode=()=>{badge.style.background=botStatus.stopped?'#b00020':botStatus.confirmTips===false?'#992809':'#102b40';status()};
  botStatus.showStatus=status;
  const seen=new WeakSet();
@@ -1443,16 +1446,43 @@ export default defineContentScript({
   found=find(document,'.theatermodeInputFieldPm');
   return found.length===1?{field:found[0],root:scope}:null;
  }
- function sendPmHint(text,n){
+ // A hint waits while the user is typing or has a draft in the PM box. A newer hint replaces a waiting one.
+ const TYPING_PAUSE=1500;
+ let hint=null, unsentHint='', lastInput=0;
+ for(const type of ['keydown','pointerdown'])document.addEventListener(type,event=>{if(event.isTrusted)lastInput=Date.now()},{capture:true,passive:true});
+ function sendPmHint(text,n){hint={text,n,target:botStatus.guessGame.target,told:false};flushHint()}
+ function flushHint(){
+  if(!hint)return;
+  const game=botStatus.guessGame;
+  if(botStatus.stopped||!game?.enabled||game.target!==hint.target){hint=null;return}
+  if(!list||active()!==list)return;
+  const target=pmField(), draft=target&&(target.field.isContentEditable?target.field.textContent:target.field.value)?.trim();
+  // Text TipBot itself typed but couldn't send isn't the user's draft.
+  if(target&&((draft&&draft!==unsentHint)||Date.now()-lastInput<TYPING_PAUSE)){
+   if(!hint.told){hint.told=true;status('Guess '+hint.n+'/3 · hint waits until your PM box is empty: '+hint.text)}
+   return;
+  }
+  const {text,n}=hint;hint=null;
+  // Give the cursor back to wherever the user was typing, such as public chat.
+  let before=document.activeElement;while(before?.shadowRoot?.activeElement)before=before.shadowRoot.activeElement;
+  const picked=before?.isContentEditable?getSelection():null, range=picked?.rangeCount?picked.getRangeAt(0).cloneRange():null;
+  typeHint(text,n,target);
+  if(before&&before!==document.body&&before!==target?.field&&before.isConnected){
+   before.focus?.({preventScroll:true});
+   if(range){picked.removeAllRanges();picked.addRange(range)}
+  }
+ }
+ function typeHint(text,n,target){
   const prefix='Guess '+n+'/3 · ', manual=why=>status(prefix+'send hint manually: '+text+' ('+why+')');
-  const room=list, target=pmField();
+  const room=list;
   if(!target)return manual('PM box not found');
   const {field,root}=target, isInput=['TEXTAREA','INPUT'].includes(field.tagName);
   const value=()=>isInput?field.value:field.textContent;
-  if(value()?.trim())return manual('your draft is in the box');
+  const clear=()=>['',unsentHint].includes(value()?.trim()||'');
   try{
    field.focus();
-   if(active()!==room||!field.isConnected||value()?.trim())return manual('PM changed');
+   if(active()!==room||!field.isConnected||!clear())return manual('PM changed');
+   unsentHint=text;
    if(isInput){const set=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field),'value')?.set;set?set.call(field,text):field.value=text}
    else field.textContent=text;
    field.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:text}));
@@ -1472,6 +1502,40 @@ export default defineContentScript({
  // the bot's own replies), one send gives one tip at most, and tip announcements are ignored.
  const squash=text=>text.replace(/\s+/g,' ').trim();
  let typed=null;
+ // Asks before a tip without blocking the page. Only a real click on Send tips; keys typed elsewhere can't.
+ const CARDS_MAX=3;let cards=[];
+ function closeCards(){cards.forEach(card=>card.remove());cards=[]}
+ function ask(title,detail,send){
+  if(cards.length>=CARDS_MAX){status(CARDS_MAX+' tip requests are waiting · new request ignored');return}
+  const shown=Date.now(), card=document.createElement('div');
+  card.setAttribute('role','group');card.setAttribute('aria-label','Tip request');
+  card.style.cssText='background:#fff;color:#111;border:3px solid #f5a623;border-radius:10px;padding:12px;font:15px/1.4 system-ui;text-align:left;box-shadow:0 6px 24px rgba(0,0,0,.5)';
+  const line=(text,css)=>{const el=document.createElement('div');el.textContent=text;el.style.cssText=css;card.append(el)};
+  line(title,'font-weight:700;font-size:17px;overflow-wrap:anywhere');line(detail,'margin:4px 0 10px;overflow-wrap:anywhere');
+  // Same as switching off "Confirm before tipping" in the panel. Used only if this tip is sent; a reload turns asking back on.
+  let auto=false;
+  const again=document.createElement('label'), tick=document.createElement('input');
+  tick.type='checkbox';tick.style.cssText='width:18px;height:18px;margin:2px 8px 0 0;flex:none';
+  tick.onchange=event=>{auto=event.isTrusted&&tick.checked};
+  again.style.cssText='display:flex;align-items:flex-start;margin:0 0 10px;font-size:14px;cursor:pointer';
+  again.onmousedown=event=>event.preventDefault();
+  again.append(tick,"Don't ask again until I reload. Tips within my limits will send automatically.");card.append(again);
+  const close=()=>{card.remove();cards=cards.filter(other=>other!==card)};
+  const button=(text,css,act)=>{
+   const el=document.createElement('button');el.type='button';el.textContent=text;
+   el.style.cssText='font:600 15px system-ui;padding:7px 16px;margin-right:8px;border:0;border-radius:7px;cursor:pointer;'+css;
+   el.onmousedown=event=>event.preventDefault(); // keeps the cursor in the box the user is typing in
+   el.onclick=event=>{if(event.isTrusted&&Date.now()-shown>500)act()}; // not a click already under way when it appeared
+   card.append(el);
+  };
+  button('Send tip','background:#0b7a3b;color:#fff',()=>{
+   const sent=send();if(sent===false)return;
+   close();
+   if(sent===true&&auto){botStatus.confirmTips=false;botStatus.showMode();dispatchState()}
+  });
+  button("Don't send",'background:#ddd;color:#111',()=>{close();status('Cancelled · listening')});
+  cards.push(card);tray.append(card);status('Tip request waiting · answer it when you are ready');
+ }
  // Phrase tips are spaced out and capped, so an automatic "thanks, good boy" can't keep setting off the next one.
  const PHRASE_PAUSE=5000, PHRASE_MAX=3, PHRASE_WINDOW=120000;let phrasePauseUntil=0, phraseTimes=[];
  // First enabled rule found in the text: this broadcaster's rules for the user's own PMs, the user's rules for received ones.
@@ -1484,6 +1548,10 @@ export default defineContentScript({
   }
   return null;
  }
+ function phraseWait(){
+  const now=Date.now();phraseTimes=phraseTimes.filter(at=>now-at<PHRASE_WINDOW);
+  return now<phrasePauseUntil?'Phrase pause after a tip':phraseTimes.length>=PHRASE_MAX?'3 phrase tips in 2 minutes':null;
+ }
  const inRoom=()=>!document.hidden&&location.pathname.split('/')[1]===broadcasterUsername;
  const textOf=field=>squash((field.isContentEditable?field.innerText:field.value)||'');
  function publicField(el,pm){
@@ -1492,7 +1560,7 @@ export default defineContentScript({
  }
  function forget(){typed?.watcher?.disconnect();typed=null}
  function noteTyped(event){
-  if(!event.isTrusted||(event.type==='keydown'&&(event.key!=='Enter'||event.repeat||event.shiftKey||event.isComposing)))return;
+  if(!event.isTrusted||tray.contains(event.target)||(event.type==='keydown'&&(event.key!=='Enter'||event.repeat||event.shiftKey||event.isComposing)))return;
   const pm=pmField()?.field, chat=publicField(event.type==='keydown'?event.target:document.activeElement,pm), field=chat||pm;
   const text=field&&textOf(field);
   if(!text)return;
@@ -1506,7 +1574,7 @@ export default defineContentScript({
  function sentPublic(note,records){
   if(typed!==note||note.found)return;
   const row=records.flatMap(rec=>[...rec.addedNodes]).find(node=>{
-   if(node.nodeType!==1||node===badge||node.contains(note.field)||note.field.contains(node)||node.closest('.PmMessagingTabContents')||node.querySelector('.PmMessagingTabContents'))return false;
+   if(node.nodeType!==1||node===badge||tray.contains(node)||node.contains(note.field)||note.field.contains(node)||node.closest('.PmMessagingTabContents')||node.querySelector('.PmMessagingTabContents'))return false;
    const text=squash(node.textContent||'');
    return text.includes(note.text)&&!/\btipped\s+\d/i.test(text.replace(note.text,' '));
   });
@@ -1555,7 +1623,7 @@ export default defineContentScript({
    if(guess===target){
     // A found number pays once: clear it (and save that) before limits and confirmation, so repeating it does nothing.
     resetGuessGame();game.target=0;window.postMessage({source:'tip-bot-page',type:'guess:won'},'*');dispatchState();
-    guessAmount=guess*2;guessLabel='Guess game: exact guess (double) · number cleared'}
+    hint=null;guessAmount=guess*2;guessLabel='Guess game: exact guess (double) · number cleared'}
    else if(n<3){
     const hint=guessHint(guess<target?'up':'lower',guess,n);
     sendPmHint(hint,n);
@@ -1573,9 +1641,7 @@ export default defineContentScript({
   const enabled=()=>guessMode?botStatus.guessGame?.enabled===true:regexTip?!!matched&&JSON.stringify(firstRule(value,!!own))===JSON.stringify(matched):randomTip?botStatus.random?.enabled===true:botStatus.numberTipEnabled;
   if(!enabled()){status(regexTip?'PM seen · no enabled phrase match':randomTip?'Random tips off':'Number tips off');return}
   if(regexTip){
-   const now=Date.now();phraseTimes=phraseTimes.filter(at=>now-at<PHRASE_WINDOW);
-   if(now<phrasePauseUntil){status('Phrase pause after a tip · nothing sent');return}
-   if(phraseTimes.length>=PHRASE_MAX){status('3 phrase tips in 2 minutes · nothing sent');return}
+   const wait=phraseWait();if(wait){status(wait+' · nothing sent');return}
   }
   let amount=Number(value), label=randomTip?'Random tip':'Number tip';
   if(guessMode){amount=guessAmount;label=guessLabel}
@@ -1587,8 +1653,18 @@ export default defineContentScript({
   }
   const allowed=()=>!botStatus.stopped&&settingsReady&&!settingsError&&enabled()&&Number.isSafeInteger(amount)&&(!randomTip||(amount>=botStatus.random.min&&amount<=botStatus.random.max))&&isWithinLimit(amount)&&isWithinMaxTip(amount)&&isWithinRate(amount);
   if(!allowed()){status('Tip outside limits · nothing sent');return}
-  if(botStatus.confirmTips!==false&&!confirm(label+(own?' because your message contains "'+matched.rule.phrase+'".':' requested by PM. Check that the message is new.')+'\nSend '+amount+' tokens to '+broadcasterUsername+'?')){status('Cancelled · listening');return}
-  if(!here()||(!open&&!row.isConnected)||(!own&&body.innerText.trim().replace(/\u00a0/g," ")!==value)||!allowed()){status('Page or settings changed · nothing sent');return}
+  if(botStatus.confirmTips===false){
+   if(!here()||(!open&&!row.isConnected)||(!own&&body.innerText.trim().replace(/\u00a0/g," ")!==value)){status('Page or settings changed · nothing sent');return}
+   submit();return;
+  }
+  ask('Send '+amount+' tokens to '+broadcasterUsername+'?',label+(own?' because your message contains "'+matched.rule.phrase+'".':' · requested by PM'),()=>{
+   // The card may have waited a while: check everything again. Returning false keeps it open to try again.
+   if(busy){status('Still sending the last tip · click again in a moment');return false}
+   if(!inRoom()||(open&&!botStatus.regexTip.publicChat)||!allowed()){status('Limits, page or settings changed · nothing sent');return}
+   const wait=regexTip&&phraseWait();if(wait){status(wait+' · click again later');return false}
+   submit();return true;
+  });
+  function submit(){
   if(typeof window.$?.post!=='function'||typeof window.$?.cookie!=='function'||!$.cookie('csrftoken')){status('Tip service unavailable · nothing sent');return}
   busy=true;status('Submitting');
   const pausePhrases=()=>{if(regexTip)phrasePauseUntil=Date.now()+PHRASE_PAUSE};pausePhrases();if(regexTip)phraseTimes.push(Date.now());
@@ -1598,6 +1674,7 @@ export default defineContentScript({
     botStatus.currentlyTipped+=amount;recordTip(amount);dispatchState();status('Submitted · check balance')
    }).fail(()=>{inbox.clear();status('Check balance before retrying')}).always(()=>{busy=false;pausePhrases()})
   }catch{busy=false;inbox.clear();status('Check balance before retrying')}
+  }
  }
  const inbox=pmInbox({
   read(row){
@@ -1660,11 +1737,12 @@ export default defineContentScript({
  }
  window.addEventListener('message',event=>{
   if(event.source===window&&event.data?.source==='tip-bot-ui'&&['tips:stopped','settings:update','settings:hydrate','settings:error'].includes(event.data.type)){
-   inbox.clear();forget();
+   inbox.clear();forget();if(botStatus.stopped){closeCards();hint=null}
   }
  });
  refresh();setInterval(()=>{
   refresh();status();
+  if(cards.length&&location.pathname.split('/')[1]!==broadcasterUsername)closeCards();
   if(!list)return;
   if(scrolled){
    const rows=rowsNow();
@@ -1672,6 +1750,7 @@ export default defineContentScript({
    return;
   }
   if(loading&&inbox.ready()){loading=false;status('Listening · PM numbers, tip random, phrases, guess game')}
+  flushHint();
   inbox.drain();
  },120);
  document.addEventListener('visibilitychange',refresh);

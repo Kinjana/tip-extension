@@ -6,7 +6,7 @@ Read <a href="#before-you-use-it">Before you use it</a> before using it.<br>Star
 </td></tr></table>
 
 A Chrome extension that tips a broadcaster from your account when they send
-you a private message (PM), within spending limits you set. Version 1.2.15 is a
+you a private message (PM), within spending limits you set. Version 1.2.17 is a
 preview.
 
 ## Before you use it
@@ -16,7 +16,7 @@ By using TipBot you accept the following:
 - **Use at your own risk.** TipBot is provided as is, with no guarantees. You
   are responsible for every tip it sends from your account. Tokens that have
   been tipped can't be got back.
-- **The limits and the confirmation pop-up are safety aids, not guarantees.**
+- **The limits and the confirmation card are safety aids, not guarantees.**
   A bug, a change to the website or something unexpected could make them fail,
   and TipBot could then tip more than you set. If that happens, the loss is
   yours. There is no refund or compensation from TipBot or its developers. Only
@@ -31,7 +31,7 @@ These steps are for Google Chrome on a computer. This is a preview release:
 it spends real tokens, so read step 7 before you use it.
 
 1. Go to this project's **Releases** page on GitHub and download
-   **`TipBot-1.2.15.zip`** (or the newest `TipBot-…zip`) under **Assets**.
+   **`TipBot-1.2.17.zip`** (or the newest `TipBot-…zip`) under **Assets**.
 2. Unzip it. You get a **TipBot** folder with two things inside: **START
    HERE.html**, a step-by-step guide you can open in any browser, and the
    **TipBot extension** folder. Move the **TipBot** folder somewhere you
@@ -79,7 +79,12 @@ chat too if you switch that on.
 | **Broadcaster can add phrases** | `good boy = 20` | saves the phrase; tips 20 when **you** say "good boy" |
 
 Every tip is checked against your spending limits first, and asks you to
-confirm while **Confirm before tipping** is on.
+confirm while **Confirm before tipping** is on. The request appears as a card in
+the bottom-left corner and waits there, so you can keep typing. Up to three can
+wait at once; pausing or leaving the page discards them. Tick
+**Don't ask again until I reload** and click **Send tip** to send that tip and
+turn confirmations off, the same as the switch in the panel. After that, tips
+within your limits go out without asking.
 
 ### The buttons
 
@@ -167,9 +172,9 @@ each number the broadcaster PMs you is a guess, and they get three per game.
 
 Guess-game tips obey your spending limits and confirmation like any other tip,
 so for an exact guess to go through, **Max tip** must be at least double your
-Target. If TipBot can't send a reply safely (for example, you're halfway
-through typing in the PM box), it shows the reply on the status box for you to
-send by hand. The guess count resets when you reload the page.
+Target. If you're typing, or have a draft in the PM box, the reply waits and
+goes out once the box is empty. If TipBot still can't send it, it shows the reply
+on the status box for you to send by hand. The guess count resets when you reload the page.
 
 ### Status box
 
@@ -191,8 +196,8 @@ and wait for the status box to say **Listening**.
 - Refreshing sets the **Limit per page** and **Rate / min** counts back to zero
   and turns **Confirm before tipping** back on. Your settings and phrases are
   kept.
-- Look for a confirmation pop-up waiting for an answer: the page is frozen
-  until you answer it.
+- Look for a tip request waiting in the bottom-left corner. No tip is sent until
+  you click **Send tip**.
 - Still stuck? Read the status box, which usually gives the reason. After an
   update, also click the reload arrow on the TipBot card in
   `chrome://extensions`, then refresh the page.

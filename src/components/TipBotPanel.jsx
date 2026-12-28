@@ -289,7 +289,7 @@ export default function TipBotPanel() {
         <div className="flex items-center justify-between">
           <div>
             <div className="text-base font-semibold tracking-tight">Tip Bot</div>
-            <div className="text-xs text-slate-400">1.2.15 · Saved phrase rules</div>
+            <div className="text-xs text-slate-400">1.2.17 · Saved phrase rules</div>
           </div>
           <button type="button" aria-expanded="true" className="rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-slate-200" onClick={() => setCollapsed(true)}>
             Minimize
