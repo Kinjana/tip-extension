@@ -12,7 +12,8 @@ export default defineContentScript({
         let initialMessages = []
         
         let chatDiv = null;
-        const broadcasterUsername = window.location.href.split('/')[3];
+        const roomInAddress = () => window.location.pathname.split('/')[1] || '';
+        let broadcasterUsername = roomInAddress(); // Kept current by followRoom(): the site can change rooms without a reload.
         let pmChatContainer = null;
         
         const botStatus = {
@@ -1418,14 +1419,19 @@ export default defineContentScript({
  const tray=document.createElement('div');
  tray.style.cssText='position:fixed;top:128px;right:20px;width:320px;max-width:calc(100vw - 40px);z-index:2147483647;display:flex;flex-direction:column;gap:8px';
  document.body.append(tray,badge);
- let lastStatus='Open room PM';function status(msg=lastStatus){lastStatus=msg;const label='TipBot 1.2.19 · '+(settingsError?'Settings error · blocked':!settingsReady?'Loading settings · blocked':botStatus.stopped?'PAUSED · no tips':msg)+' · '+(botStatus.confirmTips===false?'Confirmations off':'Confirmations on');if(badge.textContent!==label)badge.textContent=label}
+ let lastStatus='Open room PM';function status(msg=lastStatus){lastStatus=msg;const label='TipBot 1.2.20 · '+(settingsError?'Settings error · blocked':!settingsReady?'Loading settings · blocked':botStatus.stopped?'PAUSED · no tips':msg)+' · '+(botStatus.confirmTips===false?'Confirmations off':'Confirmations on');if(badge.textContent!==label)badge.textContent=label}
  botStatus.showMode=()=>{badge.style.background=botStatus.stopped?'#b00020':botStatus.confirmTips===false?'#992809':'#102b40';status()};
  botStatus.showStatus=status;
  const seen=new WeakSet();
  let list,observer,busy=false,loading=false;
+ const pmLists=()=>[...document.querySelectorAll('[data-testid^="message-list-id-"]')].filter(el=>el.offsetWidth&&el.offsetHeight&&getComputedStyle(el).visibility==='visible');
+ const isRoomList=el=>el.getAttribute('data-testid').toLowerCase()==='message-list-id-'+broadcasterUsername.toLowerCase();
+ // Why nothing is being read, so the status box says what to do.
+ const IDLE=['Open room PM','Open PM is not with this room · open room PM','This PM can\'t be read · use the PM tab in the room, or refresh'];
+ const idle=()=>{const open=pmLists();return IDLE[!open.length?0:open.some(isRoomList)?2:1]};
  function active(){
-  if(document.hidden||location.pathname.split('/')[1]!==broadcasterUsername||!/^\w+$/.test(broadcasterUsername))return null;
-  const panels=[...document.querySelectorAll('.PmMessagingTabContents [data-testid="message-list-id-'+broadcasterUsername+'"]')].filter(el=>el.offsetWidth&&el.offsetHeight&&getComputedStyle(el).visibility==='visible');
+  if(document.hidden||roomInAddress()!==broadcasterUsername||!/^\w+$/.test(broadcasterUsername))return null;
+  const panels=pmLists().filter(el=>isRoomList(el)&&el.closest('.PmMessagingTabContents'));
   return panels.length===1?panels[0].querySelector('[data-testid="virtual-list"]'):null
  }
  // Send a guess-game hint in the open PM (ported from the 1.2.11 preview, which worked live).
@@ -1587,7 +1593,7 @@ export default defineContentScript({
   const now=Date.now();phraseTimes=phraseTimes.filter(at=>now-at<PHRASE_WINDOW);
   return now<phrasePauseUntil?'Phrase pause after a tip':phraseTimes.length>=PHRASE_MAX?'3 phrase tips in 2 minutes':null;
  }
- const inRoom=()=>!document.hidden&&location.pathname.split('/')[1]===broadcasterUsername;
+ const inRoom=()=>!document.hidden&&roomInAddress()===broadcasterUsername;
  const textOf=field=>squash((field.isContentEditable?field.innerText:field.value)||'');
  function publicField(el,pm){
   const field=el?.closest?.('textarea,input[type="text"],input:not([type]),[contenteditable="true"],[contenteditable="plaintext-only"]');
@@ -1693,10 +1699,11 @@ export default defineContentScript({
    if(!here()||(!open&&!row.isConnected)||(!own&&body.innerText.trim().replace(/\u00a0/g," ")!==value)){status('Page or settings changed · nothing sent');return}
    submit();return;
   }
+  const room=broadcasterUsername;
   ask('Send '+amount+' tokens to '+broadcasterUsername+'?',label+(own?' because your message contains "'+matched.rule.phrase+'".':' · requested by PM'),()=>{
    // The card may have waited a while: check everything again. Returning false keeps it open to try again.
    if(busy){status('Still sending the last tip · click again in a moment');return false}
-   if(!inRoom()||(open&&!botStatus.regexTip.publicChat)||!allowed()){status('Limits, page or settings changed · nothing sent');return}
+   if(room!==broadcasterUsername||!inRoom()||(open&&!botStatus.regexTip.publicChat)||!allowed()){status('Limits, page or settings changed · nothing sent');return}
    const wait=regexTip&&phraseWait();if(wait){status(wait+' · click again later');return false}
    submit();return true;
   });
@@ -1751,14 +1758,25 @@ export default defineContentScript({
   if(list&&(dragging||Date.now()-userScrollAt<2000)&&!atBottom(rowsNow())){scrolled=true;inbox.clear();forget();status('Reading history · scroll to the newest PM to resume')}
  }
  let scrollScope=null;
+ // The site can open another room, or a room from the home or sign-in page, without a reload.
+ // Everything waiting belongs to the old room, so drop it. Spending counters carry on: they limit the whole page.
+ function followRoom(){
+  const room=roomInAddress();
+  if(room===broadcasterUsername)return;
+  closeCards();closeTarget();forget();hint=null;inbox.clear();observer?.disconnect();list=undefined;
+  broadcasterUsername=room;resetGuessGame();
+  if(botStatus.confirmTips===false){botStatus.confirmTips=true;botStatus.showMode()} // Allowed for one room only.
+  dispatchState();
+ }
  function refresh(){
+  followRoom();
   const next=active();
   if(list===next)return;
   scrollScope?.removeEventListener('scroll',checkScroll,true);
   observer?.disconnect();forget();list=next;botStatus.initialized=!!list;
   const baseline=list?rowsNow():[];
   scrolled=!!list&&!atBottom(baseline);inbox.reset(baseline);
-  if(!list){status('Open room PM');return}
+  if(!list){status(idle());return}
   loading=true;status('Loading PM · waiting for live messages');
   const current=list;
   scrollScope=pmScope();scrollScope.addEventListener('scroll',checkScroll,true);
@@ -1778,10 +1796,9 @@ export default defineContentScript({
  });
  refresh();setInterval(()=>{
   refresh();status();
-  if(cards.length&&location.pathname.split('/')[1]!==broadcasterUsername)closeCards();
-  // Already set in the panel, game switched off, or room left: nothing to ask.
-  if(targetCard&&(botStatus.guessGame.target>0||!botStatus.guessGame.enabled||location.pathname.split('/')[1]!==broadcasterUsername))closeTarget();
-  if(!list)return;
+  // Already set in the panel or game switched off: nothing to ask.
+  if(targetCard&&(botStatus.guessGame.target>0||!botStatus.guessGame.enabled))closeTarget();
+  if(!list){if(IDLE.includes(lastStatus))status(idle());return}
   if(scrolled){
    const rows=rowsNow();
    if(atBottom(rows)){scrolled=false;inbox.reset(rows);loading=true;status('Loading PM · waiting for live messages')}

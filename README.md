@@ -6,7 +6,7 @@ Read <a href="#before-you-use-it">Before you use it</a> before using it.<br>Star
 </td></tr></table>
 
 A Chrome extension that tips a broadcaster from your account when they send
-you a private message (PM), within spending limits you set. Version 1.2.19 is a
+you a private message (PM), within spending limits you set. Version 1.2.20 is a
 preview.
 
 ## Before you use it
@@ -31,7 +31,7 @@ These steps are for Google Chrome on a computer. This is a preview release:
 it spends real tokens, so read step 7 before you use it.
 
 1. Go to this project's **Releases** page on GitHub and download
-   **`TipBot-1.2.19.zip`** (or the newest `TipBot-…zip`) under **Assets**.
+   **`TipBot-1.2.20.zip`** (or the newest `TipBot-…zip`) under **Assets**.
 2. Unzip it. You get a **TipBot** folder with two things inside: **START
    HERE.html**, a step-by-step guide you can open in any browser, and the
    **TipBot extension** folder. Move the **TipBot** folder somewhere you
@@ -84,7 +84,7 @@ the right, under the TipBot buttons, and waits there, so you can keep typing. Up
 wait at once; pausing or leaving the page discards them. Tick
 **Don't ask again until I reload** and click **Send tip** to send that tip and
 turn confirmations off, the same as the switch in the panel. After that, tips
-within your limits go out without asking.
+within your limits go out without asking until you reload or open another room.
 
 ### The buttons
 
@@ -108,7 +108,7 @@ Every page starts with the panel minimized to two buttons:
   **Rate / min** is the most it may tip in any rolling minute. `0` blocks
   tips and `-1` means unlimited. **Confirm before tipping** asks before every
   tip; turning it off shows a warning, and it switches back on whenever you
-  reload the page.
+  reload the page or open another room.
 - **Number messages** — **Number tips** or **Guess game**, one at a time:
   turning one on turns the other off. Turning the guess game off leaves Number
   tips off until you switch them on.
